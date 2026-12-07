@@ -21,6 +21,7 @@ class MercadoPagoPreference {
   final String? sandboxInitPoint;
   final String? initPoint;
   final bool isLiveSandboxApi;
+  final bool preferInitPoint;
 
   const MercadoPagoPreference({
     required this.preferenceId,
@@ -31,7 +32,13 @@ class MercadoPagoPreference {
     this.sandboxInitPoint,
     this.initPoint,
     this.isLiveSandboxApi = false,
+    this.preferInitPoint = true,
   });
+
+  /// En cuentas de prueba nuevas (APP_USR-...) Mercado Pago exige init_point;
+  /// en credenciales heredadas (TEST-...) se utiliza sandbox_init_point.
+  String? get checkoutUrl =>
+      preferInitPoint ? (initPoint ?? sandboxInitPoint) : (sandboxInitPoint ?? initPoint);
 }
 
 class MercadoPagoPaymentResult {
@@ -338,6 +345,7 @@ class MercadoPagoService {
             sandboxInitPoint: decoded['sandbox_init_point']?.toString(),
             initPoint: decoded['init_point']?.toString(),
             isLiveSandboxApi: true,
+            preferInitPoint: !token.startsWith('TEST-'),
           );
         } else {
           debugPrint('[MercadoPagoService] Error HTTP ${response.statusCode}: $body');

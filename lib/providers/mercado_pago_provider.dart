@@ -185,10 +185,11 @@ class MercadoPagoProvider extends ChangeNotifier {
         cartItems: cartItems,
       );
 
-      if (!pref.isLiveSandboxApi || pref.sandboxInitPoint == null) {
+      final targetUrl = pref.checkoutUrl;
+      if (!pref.isLiveSandboxApi || targetUrl == null) {
         _isProcessing = false;
         _errorMessage =
-            'Para abrir el Checkout Pro web oficial de Mercado Libre Sandbox, configura primero tu Access Token de pruebas (TEST-...) en el botón de llave superior.';
+            'Para abrir el Checkout Pro web oficial de Mercado Libre Sandbox, configura primero tu Access Token de pruebas en el botón de llave superior.';
         notifyListeners();
         return false;
       }
@@ -198,7 +199,7 @@ class MercadoPagoProvider extends ChangeNotifier {
       _isProcessing = false;
       notifyListeners();
 
-      final uri = Uri.parse(pref.sandboxInitPoint!);
+      final uri = Uri.parse(targetUrl);
       final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!launched) {
         _errorMessage = 'No se pudo abrir el navegador hacia Mercado Pago Sandbox.';

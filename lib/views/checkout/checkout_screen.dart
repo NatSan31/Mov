@@ -1043,7 +1043,7 @@ class _MercadoPagoCheckoutView extends StatelessWidget {
                     style: TextStyle(fontSize: 11),
                   ),
                   const SizedBox(height: 8),
-                  if (mp.pendingWebPreference?.sandboxInitPoint != null) ...[
+                  if (mp.pendingWebPreference?.checkoutUrl != null) ...[
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         foregroundColor: CheckoutScreen.mpBlue,
@@ -1057,7 +1057,7 @@ class _MercadoPagoCheckoutView extends StatelessWidget {
                       ),
                       onPressed: () {
                         Clipboard.setData(
-                          ClipboardData(text: mp.pendingWebPreference!.sandboxInitPoint!),
+                          ClipboardData(text: mp.pendingWebPreference!.checkoutUrl!),
                         );
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
