@@ -30,7 +30,7 @@ class MainNavigationScreen extends StatelessWidget {
 
     return GlobalAppOverlayListener(
       child: ResponsiveLayout(
-        // VERSIÓN MÓVIL (< 768px): BottomNavigationBar
+        // VERSIÓN VERTICAL (PORTRAIT): BottomNavigationBar inferior
         mobile: Scaffold(
           body: screens[navProvider.currentIndex],
           bottomNavigationBar: BottomNavigationBar(
@@ -71,86 +71,114 @@ class MainNavigationScreen extends StatelessWidget {
           ),
         ),
 
-        // VERSIÓN ESCRITORIO / TABLET (>= 768px): NavigationRail lateral adaptado
+        // VERSIÓN HORIZONTAL (LANDSCAPE) / TABLET / ESCRITORIO: Barra lateral adaptable sin overflow
         desktop: Scaffold(
-          body: Row(
-            children: [
-              NavigationRail(
-                selectedIndex: navProvider.currentIndex,
-                onDestinationSelected: (index) => navProvider.setIndex(index),
-                labelType: NavigationRailLabelType.all,
-                leading: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 20),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: const [
-                      Icon(Icons.bolt, color: AppColors.primary, size: 32),
-                      SizedBox(width: 8),
-                      Text(
-                        'FITPULSE',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 2,
+          body: SafeArea(
+            child: Row(
+              children: [
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final isCompactHeight = constraints.maxHeight < 460;
+                    return SingleChildScrollView(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                        child: IntrinsicHeight(
+                          child: NavigationRail(
+                            minWidth: isCompactHeight ? 68 : 80,
+                            selectedIndex: navProvider.currentIndex,
+                            onDestinationSelected: (index) => navProvider.setIndex(index),
+                            labelType: NavigationRailLabelType.all,
+                            selectedIconTheme: const IconThemeData(color: AppColors.primary),
+                            selectedLabelTextStyle: const TextStyle(
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 11,
+                            ),
+                            unselectedLabelTextStyle: const TextStyle(
+                              color: Colors.grey,
+                              fontSize: 10,
+                            ),
+                            leading: Padding(
+                              padding: EdgeInsets.symmetric(vertical: isCompactHeight ? 8 : 16),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.bolt, color: AppColors.primary, size: 28),
+                                  if (!isCompactHeight) ...[
+                                    const SizedBox(height: 4),
+                                    const Text(
+                                      'FITPULSE',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: 1.5,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            trailing: Expanded(
+                              child: Align(
+                                alignment: Alignment.bottomCenter,
+                                child: Padding(
+                                  padding: EdgeInsets.only(bottom: isCompactHeight ? 8 : 16),
+                                  child: IconButton(
+                                    icon: Badge(
+                                      isLabelVisible: cartProvider.totalItemsCount > 0,
+                                      label: Text('${cartProvider.totalItemsCount}'),
+                                      backgroundColor: AppColors.primary,
+                                      child: const Icon(Icons.shopping_cart_outlined),
+                                    ),
+                                    tooltip: 'Ver Carrito',
+                                    onPressed: () {
+                                      Navigator.of(context).push(
+                                        MaterialPageRoute(builder: (_) => const CartScreen()),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ),
+                            ),
+                            destinations: const [
+                              NavigationRailDestination(
+                                icon: Icon(Icons.dashboard_outlined, size: 22),
+                                selectedIcon: Icon(Icons.dashboard, size: 22),
+                                label: Text('Inicio'),
+                              ),
+                              NavigationRailDestination(
+                                icon: Icon(Icons.shopping_bag_outlined, size: 22),
+                                selectedIcon: Icon(Icons.shopping_bag, size: 22),
+                                label: Text('Tienda'),
+                              ),
+                              NavigationRailDestination(
+                                icon: Icon(Icons.card_membership_outlined, size: 22),
+                                selectedIcon: Icon(Icons.card_membership, size: 22),
+                                label: Text('Planes'),
+                              ),
+                              NavigationRailDestination(
+                                icon: Icon(Icons.map_outlined, size: 22),
+                                selectedIcon: Icon(Icons.map, size: 22),
+                                label: Text('Sedes'),
+                              ),
+                              NavigationRailDestination(
+                                icon: Icon(Icons.person_outline, size: 22),
+                                selectedIcon: Icon(Icons.person, size: 22),
+                                label: Text('Perfil'),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ],
-                  ),
+                    );
+                  },
                 ),
-                trailing: Expanded(
-                  child: Align(
-                    alignment: Alignment.bottomCenter,
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 20),
-                      child: IconButton(
-                        icon: Badge(
-                          isLabelVisible: cartProvider.totalItemsCount > 0,
-                          label: Text('${cartProvider.totalItemsCount}'),
-                          child: const Icon(Icons.shopping_cart),
-                        ),
-                        onPressed: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(builder: (_) => const CartScreen()),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
+                const VerticalDivider(thickness: 1, width: 1, color: Colors.white12),
+                Expanded(
+                  child: screens[navProvider.currentIndex],
                 ),
-                destinations: const [
-                  NavigationRailDestination(
-                    icon: Icon(Icons.dashboard_outlined),
-                    selectedIcon: Icon(Icons.dashboard),
-                    label: Text('Inicio'),
-                  ),
-                  NavigationRailDestination(
-                    icon: Icon(Icons.shopping_bag_outlined),
-                    selectedIcon: Icon(Icons.shopping_bag),
-                    label: Text('Tienda'),
-                  ),
-                  NavigationRailDestination(
-                    icon: Icon(Icons.card_membership_outlined),
-                    selectedIcon: Icon(Icons.card_membership),
-                    label: Text('Planes'),
-                  ),
-                  NavigationRailDestination(
-                    icon: Icon(Icons.map_outlined),
-                    selectedIcon: Icon(Icons.map),
-                    label: Text('Sedes'),
-                  ),
-                  NavigationRailDestination(
-                    icon: Icon(Icons.person_outline),
-                    selectedIcon: Icon(Icons.person),
-                    label: Text('Perfil'),
-                  ),
-                ],
-              ),
-              const VerticalDivider(thickness: 1, width: 1, color: Colors.white12),
-              Expanded(
-                child: screens[navProvider.currentIndex],
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

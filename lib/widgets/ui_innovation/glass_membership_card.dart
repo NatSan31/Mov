@@ -79,23 +79,30 @@ class GlassMembershipCard extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: const [
-                          Icon(Icons.bolt, color: AppColors.primaryLight, size: 24),
-                          SizedBox(width: 6),
-                          Text(
-                            'FITPULSE CLUB',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 2,
+                      const Flexible(
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.bolt, color: AppColors.primaryLight, size: 22),
+                            SizedBox(width: 5),
+                            Flexible(
+                              child: Text(
+                                'FITPULSE CLUB',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 1.4,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
+                      const SizedBox(width: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
                           color: tierBadgeColor.withOpacity(0.2),
                           borderRadius: BorderRadius.circular(8),
@@ -105,9 +112,9 @@ class GlassMembershipCard extends StatelessWidget {
                           tierLabel,
                           style: TextStyle(
                             color: tierBadgeColor,
-                            fontSize: 10,
+                            fontSize: 9,
                             fontWeight: FontWeight.bold,
-                            letterSpacing: 1,
+                            letterSpacing: 0.8,
                           ),
                         ),
                       ),
@@ -130,14 +137,17 @@ class GlassMembershipCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 10),
-                      Text(
-                        'PASS ID: •••• ${user.uid.length >= 4 ? user.uid.substring(user.uid.length - 4).toUpperCase() : "9821"}',
-                        style: const TextStyle(
-                          color: Colors.white54,
-                          fontFamily: 'Courier',
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 1.5,
+                      Flexible(
+                        child: Text(
+                          'PASS ID: •••• ${user.uid.length >= 4 ? user.uid.substring(user.uid.length - 4).toUpperCase() : "9821"}',
+                          style: const TextStyle(
+                            color: Colors.white54,
+                            fontFamily: 'Courier',
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 1.2,
+                          ),
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ],
@@ -148,25 +158,30 @@ class GlassMembershipCard extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'MIEMBRO TITULAR',
-                            style: TextStyle(color: Colors.white54, fontSize: 9, letterSpacing: 1),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            user.displayName.toUpperCase(),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 0.5,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'MIEMBRO TITULAR',
+                              style: TextStyle(color: Colors.white54, fontSize: 9, letterSpacing: 1),
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: 2),
+                            Text(
+                              user.displayName.toUpperCase(),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 0.5,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
                       ),
+                      const SizedBox(width: 8),
                       Tooltip(
                         message: 'Toca para abrir tu pase de acceso QR',
                         child: Container(
@@ -212,9 +227,10 @@ class GlassMembershipCard extends StatelessWidget {
               ),
             ],
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -332,6 +348,7 @@ class GlassMembershipCard extends StatelessWidget {
                 },
               ),
             ],
+          ),
           ),
         ),
       ),

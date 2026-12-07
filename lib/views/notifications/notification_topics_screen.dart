@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/utils/responsive_layout.dart';
 import '../../providers/notification_provider.dart';
 
 class NotificationTopicsScreen extends StatelessWidget {
@@ -9,187 +10,210 @@ class NotificationTopicsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final notifProvider = context.watch<NotificationProvider>();
+    final isHorizontal = ResponsiveLayout.isHorizontal(context);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Notificaciones y Alertas'),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Canales de Avisos',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+    final topicsColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Canales de Avisos',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Personaliza qué novedades, recordatorios y ofertas deseas recibir directamente en tu teléfono.',
+          style: TextStyle(color: Colors.grey, fontSize: 13, height: 1.4),
+        ),
+        const SizedBox(height: 18),
+        ...notifProvider.topics.map((topic) {
+          return Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Theme.of(context).cardTheme.color ?? AppColors.darkCard,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: topic.isSubscribed ? AppColors.primary.withOpacity(0.4) : Colors.white10,
+              ),
             ),
-            const SizedBox(height: 6),
-            const Text(
-              'Personaliza qué novedades, recordatorios y ofertas deseas recibir directamente en tu teléfono.',
-              style: TextStyle(color: Colors.grey, fontSize: 13, height: 1.4),
-            ),
-            const SizedBox(height: 20),
-
-            // Lista de Canales de Alertas
-            ...notifProvider.topics.map((topic) {
-              return Container(
-                margin: const EdgeInsets.only(bottom: 12),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).cardTheme.color ?? AppColors.darkCard,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: topic.isSubscribed ? AppColors.primary.withOpacity(0.4) : Colors.white10,
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: topic.isSubscribed ? AppColors.primary.withOpacity(0.15) : Colors.white.withOpacity(0.05),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    topic.isSubscribed ? Icons.notifications_active : Icons.notifications_none,
+                    color: topic.isSubscribed ? AppColors.primary : Colors.grey,
+                    size: 20,
                   ),
                 ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: topic.isSubscribed ? AppColors.primary.withOpacity(0.15) : Colors.white.withOpacity(0.05),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        topic.isSubscribed ? Icons.notifications_active : Icons.notifications_none,
-                        color: topic.isSubscribed ? AppColors.primary : Colors.grey,
-                        size: 22,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            topic.title,
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            topic.description,
-                            style: const TextStyle(color: Colors.grey, fontSize: 11),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Switch(
-                      value: topic.isSubscribed,
-                      activeColor: AppColors.primary,
-                      onChanged: (_) => notifProvider.toggleTopic(topic.key),
-                    ),
-                  ],
-                ),
-              );
-            }),
-
-            const SizedBox(height: 24),
-
-            // Sección de Pruebas de Notificaciones en Vivo
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: Theme.of(context).cardTheme.color ?? AppColors.darkCard,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppColors.primary.withOpacity(0.3)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: AppColors.secondary.withOpacity(0.2),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(Icons.send_to_mobile, color: AppColors.secondary, size: 20),
+                      Text(
+                        topic.title,
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                       ),
-                      const SizedBox(width: 12),
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Probar Alertas en tu Teléfono',
-                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                            ),
-                            Text(
-                              'Envía una notificación instantánea a tu barra de estado',
-                              style: TextStyle(color: Colors.grey, fontSize: 11),
-                            ),
-                          ],
-                        ),
+                      const SizedBox(height: 3),
+                      Text(
+                        topic.description,
+                        style: const TextStyle(color: Colors.grey, fontSize: 11),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
-                  const Divider(color: Colors.white10),
-                  const SizedBox(height: 8),
+                ),
+                Switch(
+                  value: topic.isSubscribed,
+                  activeColor: AppColors.primary,
+                  onChanged: (_) => notifProvider.toggleTopic(topic.key),
+                ),
+              ],
+            ),
+          );
+        }),
+      ],
+    );
 
-                  _buildTestNotificationTile(
-                    context: context,
-                    icon: Icons.local_offer_outlined,
-                    color: Colors.amber,
-                    title: 'Promoción Pro Shop',
-                    subtitle: '¡Flash Sale 20% OFF en Proteína Whey!',
-                    onTap: () {
-                      notifProvider.triggerMockNotification(
-                        '⚡ ¡Flash Sale en FitPulse Pro Shop!',
-                        'Aprovecha 20% de descuento en suplementos de proteína pura.',
-                      );
-                      _showSentToast(context);
-                    },
+    final testAlertsCard = Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardTheme.color ?? AppColors.darkCard,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.primary.withOpacity(0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppColors.secondary.withOpacity(0.2),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.send_to_mobile, color: AppColors.secondary, size: 20),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Probar Alertas en tu Teléfono',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                    ),
+                    Text(
+                      'Envía una notificación instantánea a tu barra de estado',
+                      style: TextStyle(color: Colors.grey, fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          const Divider(color: Colors.white10),
+          const SizedBox(height: 6),
+          _buildTestNotificationTile(
+            context: context,
+            icon: Icons.local_offer_outlined,
+            color: Colors.amber,
+            title: 'Promoción Pro Shop',
+            subtitle: '¡Flash Sale 20% OFF en Proteína Whey!',
+            onTap: () {
+              notifProvider.triggerMockNotification(
+                '⚡ ¡Flash Sale en FitPulse Pro Shop!',
+                'Aprovecha 20% de descuento en suplementos de proteína pura.',
+              );
+              _showSentToast(context);
+            },
+          ),
+          _buildTestNotificationTile(
+            context: context,
+            icon: Icons.fitness_center,
+            color: AppColors.primary,
+            title: 'Recordatorio de Entrenamiento',
+            subtitle: '¡Es momento de tu rutina del día!',
+            onTap: () {
+              notifProvider.triggerMockNotification(
+                '🏋️ ¡Hora de entrenar en FitPulse!',
+                'Tu rutina de fuerza te espera hoy. ¡No rompas tu racha!',
+              );
+              _showSentToast(context);
+            },
+          ),
+          _buildTestNotificationTile(
+            context: context,
+            icon: Icons.qr_code_scanner,
+            color: Colors.greenAccent,
+            title: 'Acceso a Instalaciones',
+            subtitle: 'Tu torniquete de acceso está listo.',
+            onTap: () {
+              notifProvider.triggerMockNotification(
+                '🎟️ Pase de Entrada Confirmado',
+                'Torniquete de Sede Central listo para tu acceso biométrico.',
+              );
+              _showSentToast(context);
+            },
+          ),
+          _buildTestNotificationTile(
+            context: context,
+            icon: Icons.emoji_events_outlined,
+            color: Colors.purpleAccent,
+            title: 'Reto Fitness Semanal',
+            subtitle: 'Nuevo desafío de 10,000 pasos completado.',
+            onTap: () {
+              notifProvider.triggerMockNotification(
+                '🏆 ¡Meta Alcanzada!',
+                'Has superado los 10,000 pasos de hoy. Pasa a recepción por tu premio.',
+              );
+              _showSentToast(context);
+            },
+          ),
+        ],
+      ),
+    );
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Notificaciones y Alertas')),
+      body: isHorizontal
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  flex: 5,
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 10, 20),
+                    child: topicsColumn,
                   ),
-                  _buildTestNotificationTile(
-                    context: context,
-                    icon: Icons.fitness_center,
-                    color: AppColors.primary,
-                    title: 'Recordatorio de Entrenamiento',
-                    subtitle: '¡Es momento de tu rutina del día!',
-                    onTap: () {
-                      notifProvider.triggerMockNotification(
-                        '🏋️ ¡Hora de entrenar en FitPulse!',
-                        'Tu rutina de fuerza te espera hoy. ¡No rompas tu racha!',
-                      );
-                      _showSentToast(context);
-                    },
+                ),
+                const VerticalDivider(width: 1, thickness: 1, color: Colors.white12),
+                Expanded(
+                  flex: 5,
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(10, 16, 20, 20),
+                    child: testAlertsCard,
                   ),
-                  _buildTestNotificationTile(
-                    context: context,
-                    icon: Icons.qr_code_scanner,
-                    color: Colors.greenAccent,
-                    title: 'Acceso a Instalaciones',
-                    subtitle: 'Tu torniquete de acceso está listo.',
-                    onTap: () {
-                      notifProvider.triggerMockNotification(
-                        '🎟️ Pase de Entrada Confirmado',
-                        'Torniquete de Sede Central listo para tu acceso biométrico.',
-                      );
-                      _showSentToast(context);
-                    },
-                  ),
-                  _buildTestNotificationTile(
-                    context: context,
-                    icon: Icons.emoji_events_outlined,
-                    color: Colors.purpleAccent,
-                    title: 'Reto Fitness Semanal',
-                    subtitle: 'Nuevo desafío de 10,000 pasos completado.',
-                    onTap: () {
-                      notifProvider.triggerMockNotification(
-                        '🏆 ¡Meta Alcanzada!',
-                        'Has superado los 10,000 pasos de hoy. Pasa a recepción por tu premio.',
-                      );
-                      _showSentToast(context);
-                    },
-                  ),
+                ),
+              ],
+            )
+          : SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  topicsColumn,
+                  const SizedBox(height: 22),
+                  testAlertsCard,
                 ],
               ),
             ),
-          ],
-        ),
-      ),
     );
   }
 
@@ -202,7 +226,7 @@ class NotificationTopicsScreen extends StatelessWidget {
     required VoidCallback onTap,
   }) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(vertical: 5),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
