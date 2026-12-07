@@ -25,8 +25,8 @@ class SubscriptionPlanModel {
         id: 'basic',
         name: 'Plan Smart Basic',
         tagline: 'Ideal para iniciar tu transformación física.',
-        priceMonthly: 19.99,
-        priceYearly: 199.99,
+        priceMonthly: 399.00,
+        priceYearly: 3830.00,
         accessLevel: 1,
         benefits: [
           'Acceso a tu club sede elegido',
@@ -39,8 +39,8 @@ class SubscriptionPlanModel {
         id: 'pro',
         name: 'Plan Pro Performance',
         tagline: 'El favorito de los atletas dedicados.',
-        priceMonthly: 39.99,
-        priceYearly: 399.99,
+        priceMonthly: 699.00,
+        priceYearly: 6710.00,
         isPopular: true,
         accessLevel: 2,
         benefits: [
@@ -55,8 +55,8 @@ class SubscriptionPlanModel {
         id: 'black_vip',
         name: 'Black Elite VIP',
         tagline: 'Experiencia premium sin ningún límite.',
-        priceMonthly: 69.99,
-        priceYearly: 699.99,
+        priceMonthly: 1199.00,
+        priceYearly: 11510.00,
         accessLevel: 3,
         benefits: [
           'Acceso VIP ilimitado global (todas las sedes)',

@@ -232,7 +232,7 @@ class _CartScreenContent extends StatelessWidget {
               children: [
                 const Text('TOTAL A PAGAR', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
                 Text(
-                  '\$${cart.total.toStringAsFixed(2)} USD',
+                  '\$${cart.total.toStringAsFixed(2)} MXN',
                   style: const TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w900,

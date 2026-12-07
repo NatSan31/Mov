@@ -46,6 +46,13 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Deep Link para regresar automáticamente a FitPulse tras pagar en Mercado Pago -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="fitpulse" android:host="mp" />
+            </intent-filter>
         </activity>
         
         <meta-data

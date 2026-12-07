@@ -7,6 +7,7 @@ import '../../core/utils/responsive_layout.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../core/services/firebase_service.dart';
+import '../../core/services/mercado_pago_service.dart';
 import '../../core/services/pdf_receipt_service.dart';
 import '../../models/order_model.dart';
 import '../../widgets/cached_network_image_wrapper.dart';
@@ -246,30 +247,60 @@ class ProfileScreen extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
-              'MIS COMPRAS & COMPROBANTES',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 1.1,
-                color: Colors.grey,
+            const Flexible(
+              child: Text(
+                'MIS COMPRAS & COMPROBANTES',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.0,
+                  color: Colors.grey,
+                ),
+                overflow: TextOverflow.ellipsis,
               ),
             ),
-            TextButton.icon(
-              style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                minimumSize: Size.zero,
-              ),
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const OrdersHistoryScreen()),
-                );
-              },
-              icon: const Icon(Icons.open_in_new, size: 14, color: Color(0xFF009EE3)),
-              label: const Text(
-                'Ver todas',
-                style: TextStyle(color: Color(0xFF009EE3), fontWeight: FontWeight.bold, fontSize: 12),
-              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: 'Sincronizar pagos de Mercado Pago',
+                  icon: const Icon(Icons.sync, size: 18, color: Color(0xFF00A650)),
+                  constraints: const BoxConstraints(),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  onPressed: () async {
+                    final uid = user?.uid ?? '';
+                    final imported = await MercadoPagoService().syncMercadoPagoPaymentsToUserProfile(uid);
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            imported > 0
+                                ? '✅ Se sincronizaron $imported pagos nuevos de Mercado Pago en tu perfil.'
+                                : 'Tu historial ya está al día con Mercado Pago.',
+                          ),
+                          backgroundColor: const Color(0xFF00A650),
+                        ),
+                      );
+                    }
+                  },
+                ),
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    minimumSize: Size.zero,
+                  ),
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const OrdersHistoryScreen()),
+                    );
+                  },
+                  icon: const Icon(Icons.open_in_new, size: 14, color: Color(0xFF009EE3)),
+                  label: const Text(
+                    'Ver todas',
+                    style: TextStyle(color: Color(0xFF009EE3), fontWeight: FontWeight.bold, fontSize: 12),
+                  ),
+                ),
+              ],
             ),
           ],
         ),

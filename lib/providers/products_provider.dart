@@ -126,7 +126,7 @@ class ProductsProvider extends ChangeNotifier {
         name: 'Whey Isolate Protein 100% Ultra (2kg)',
         description:
             'Proteína aislada de suero de leche de rápida absorción con 27g de proteína y 5.5g de BCAAs por porción. Sabor Vainilla Francesa.',
-        price: 54.99,
+        price: 1099.00,
         category: 'Suplementos',
         imageUrl:
             'https://images.unsplash.com/photo-1579722821273-0f6c7d44362f?auto=format&fit=crop&w=600&q=80',
@@ -139,7 +139,7 @@ class ProductsProvider extends ChangeNotifier {
         name: 'Pre-Workout Explosive Energy (30 Serv)',
         description:
             'Fórmula pre-entreno con 300mg de cafeína anhidra, beta-alanina y citrulina malato para máxima vascularización y enfoque mental.',
-        price: 38.50,
+        price: 749.00,
         category: 'Suplementos',
         imageUrl:
             'https://images.unsplash.com/photo-1593095948071-474c5cc2989d?auto=format&fit=crop&w=600&q=80',
@@ -152,7 +152,7 @@ class ProductsProvider extends ChangeNotifier {
         name: 'Cinturón de Halterofilia Cuero Genuino 10mm',
         description:
             'Soporte lumbar profesional para levantamiento de potencia (Powerlifting) y sentadillas pesadas con hebilla de acero inoxidable.',
-        price: 49.00,
+        price: 950.00,
         category: 'Accesorios',
         imageUrl:
             'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&w=600&q=80',
@@ -164,7 +164,7 @@ class ProductsProvider extends ChangeNotifier {
         name: 'Polera Dry-Fit FitPulse Pro Athlete',
         description:
             'Camiseta técnica de compresión transpirable con tecnología anti-olor y corte ergonómico que maximiza la libertad de movimiento.',
-        price: 29.99,
+        price: 599.00,
         category: 'Ropa Deportiva',
         imageUrl:
             'https://images.unsplash.com/photo-1581655353564-df123a1eb820?auto=format&fit=crop&w=600&q=80',
@@ -176,7 +176,7 @@ class ProductsProvider extends ChangeNotifier {
         name: 'Set de Bandas de Resistencia Élite (5 Niveles)',
         description:
             'Bandas de látex natural premium de alta durabilidad con anclaje para puertas, agarraderas acolchadas y bolso de transporte.',
-        price: 24.99,
+        price: 499.00,
         category: 'Equipamiento',
         imageUrl:
             'https://images.unsplash.com/photo-1598289431512-b97b0917affc?auto=format&fit=crop&w=600&q=80',
@@ -188,7 +188,7 @@ class ProductsProvider extends ChangeNotifier {
         name: 'Creatina Monohidratada Creapure (500g)',
         description:
             '100% monohidrato de creatina micronizada de pureza alemana. Aumenta la fuerza muscular explosiva y la masa magra.',
-        price: 32.00,
+        price: 649.00,
         category: 'Suplementos',
         imageUrl:
             'https://images.unsplash.com/photo-1584017911766-d451b3d0e843?auto=format&fit=crop&w=600&q=80',
@@ -201,7 +201,7 @@ class ProductsProvider extends ChangeNotifier {
         name: 'BCAA 2:1:1 Recovery Complex (400g)',
         description:
             'Aminoácidos de cadena ramificada en proporción óptima para recuperación muscular post-entrenamiento. Sabor Sandía.',
-        price: 27.99,
+        price: 549.00,
         category: 'Suplementos',
         imageUrl:
             'https://images.unsplash.com/photo-1543362906-acfc16c67564?auto=format&fit=crop&w=600&q=80',
@@ -214,7 +214,7 @@ class ProductsProvider extends ChangeNotifier {
         name: 'Guantes de Entrenamiento Pro Grip',
         description:
             'Guantes de cuero sintético con soporte de muñeca integrado. Diseño anti-deslizante para máximo agarre en barras y mancuernas.',
-        price: 19.99,
+        price: 399.00,
         category: 'Accesorios',
         imageUrl:
             'https://images.unsplash.com/photo-1592078615290-033ee584e267?auto=format&fit=crop&w=600&q=80',
@@ -226,7 +226,7 @@ class ProductsProvider extends ChangeNotifier {
         name: 'Leggings Compression FitPulse Women',
         description:
             'Mallas deportivas de compresión de alta cintura con tecnología de control de humedad y bolsillo lateral.',
-        price: 34.99,
+        price: 699.00,
         category: 'Ropa Deportiva',
         imageUrl:
             'https://images.unsplash.com/photo-1506629082955-511b1aa562c8?auto=format&fit=crop&w=600&q=80',
@@ -238,7 +238,7 @@ class ProductsProvider extends ChangeNotifier {
         name: 'Mancuernas Ajustables Premium 5-25kg',
         description:
             'Sistema de mancuernas ajustables de hierro fundido que reemplaza 9 pares tradicionales. Mecanismo de selección de peso rápido.',
-        price: 149.99,
+        price: 2990.00,
         category: 'Equipamiento',
         imageUrl:
             'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=600&q=80',
@@ -251,7 +251,7 @@ class ProductsProvider extends ChangeNotifier {
         name: 'Omega-3 Fish Oil Ultra Puro (90 caps)',
         description:
             'Aceite de pescado de alta concentración con 1200mg de EPA+DHA por cápsula. Certificado libre de metales pesados.',
-        price: 22.50,
+        price: 449.00,
         category: 'Suplementos',
         imageUrl:
             'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=600&q=80',
@@ -263,7 +263,7 @@ class ProductsProvider extends ChangeNotifier {
         name: 'Cuerda de Saltar Speed Rope Pro',
         description:
             'Cuerda de velocidad con rodamientos de precisión y manijas ergonómicas de aluminio. Ideal para crossfit y boxeo.',
-        price: 15.99,
+        price: 319.00,
         category: 'Equipamiento',
         imageUrl:
             'https://images.unsplash.com/photo-1598971639058-fab3c3109a00?auto=format&fit=crop&w=600&q=80',

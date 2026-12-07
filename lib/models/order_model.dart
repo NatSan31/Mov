@@ -45,7 +45,7 @@ class OrderModel {
     this.isSubscription = false,
   });
 
-  double get effectiveAmountMxn => amountMxn ?? double.parse((total * 19.85).toStringAsFixed(2));
+  double get effectiveAmountMxn => amountMxn ?? total;
 
   String get displayOperationId =>
       mercadoPagoOperationId ?? id.replaceAll('MP-', '').substring(0, id.replaceAll('MP-', '').length.clamp(0, 12)).toUpperCase();

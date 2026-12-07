@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
-import '../../core/services/mercado_pago_service.dart';
 import '../../core/services/pdf_receipt_service.dart';
 import '../../core/utils/responsive_layout.dart';
 import '../../models/order_model.dart';
@@ -29,7 +28,7 @@ class OrderDetailScreen extends StatelessWidget {
     final totalMxn = order.effectiveAmountMxn;
     final subtotalMxn = totalMxn * 0.862;
     final ivaMxn = totalMxn * 0.138;
-    final discountMxn = MercadoPagoService().convertUsdToMxn(order.discount);
+    final discountMxn = order.discount;
 
     final headerCard = Container(
       padding: const EdgeInsets.all(18),
@@ -105,9 +104,9 @@ class OrderDetailScreen extends StatelessWidget {
                   ),
                 ],
               ),
-              Text(
-                '\$${order.total.toStringAsFixed(2)} USD',
-                style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w600),
+              const Text(
+                'MXN • Mercado Pago',
+                style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600),
               ),
             ],
           ),
@@ -149,7 +148,7 @@ class OrderDetailScreen extends StatelessWidget {
             )
           else
             ...order.items.map((item) {
-              final unitMxn = MercadoPagoService().convertUsdToMxn(item.product.price);
+              final unitMxn = item.product.price;
               return Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Row(

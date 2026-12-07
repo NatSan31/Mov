@@ -59,7 +59,7 @@ class ProductDetailScreen extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         Text(
-          '\$${product.price.toStringAsFixed(2)} USD',
+          '\$${product.price.toStringAsFixed(2)} MXN',
           style: const TextStyle(
             color: AppColors.secondary,
             fontSize: 25,

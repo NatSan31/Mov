@@ -69,80 +69,88 @@ class FirebaseService {
         debugPrint('[FirebaseService] Sedes sembradas en Firestore con éxito.');
       }
 
-      // 2. Catálogo de Productos
-      final prodSnapshot = await _firestore!.collection(AppConstants.colProducts).limit(1).get();
-      if (prodSnapshot.docs.isEmpty) {
-        debugPrint('[FirebaseService] Sembrando catálogo de productos en Firestore...');
-        final sampleProducts = [
-          ProductModel(
-            id: 'prod_1',
-            name: 'Whey Isolate Protein 100% Ultra (2kg)',
-            description: 'Proteína aislada de suero de leche de rápida absorción con 27g de proteína y 5.5g de BCAAs por porción. Sabor Vainilla Francesa.',
-            price: 54.99,
-            category: 'Suplementos',
-            imageUrl: 'https://images.unsplash.com/photo-1579722821273-0f6c7d44362f?auto=format&fit=crop&w=600&q=80',
-            rating: 4.9,
-            stock: 35,
-            isFeatured: true,
-          ),
-          ProductModel(
-            id: 'prod_2',
-            name: 'Pre-Workout Explosive Energy (30 Serv)',
-            description: 'Fórmula pre-entreno con 300mg de cafeína anhidra, beta-alanina y citrulina malato para máxima vascularización y enfoque mental.',
-            price: 38.50,
-            category: 'Suplementos',
-            imageUrl: 'https://images.unsplash.com/photo-1593095948071-474c5cc2989d?auto=format&fit=crop&w=600&q=80',
-            rating: 4.8,
-            stock: 20,
-            isFeatured: true,
-          ),
-          ProductModel(
-            id: 'prod_3',
-            name: 'Cinturón de Halterofilia Cuero Genuino 10mm',
-            description: 'Soporte lumbar profesional para levantamiento de potencia (Powerlifting) y sentadillas pesadas con hebilla de acero inoxidable.',
-            price: 49.00,
-            category: 'Accesorios',
-            imageUrl: 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&w=600&q=80',
-            rating: 4.7,
-            stock: 15,
-          ),
-          ProductModel(
-            id: 'prod_4',
-            name: 'Polera Dry-Fit FitPulse Pro Athlete',
-            description: 'Camiseta técnica de compresión transpirable con tecnología anti-olor y corte ergonómico que maximiza la libertad de movimiento.',
-            price: 29.99,
-            category: 'Ropa Deportiva',
-            imageUrl: 'https://images.unsplash.com/photo-1581655353564-df123a1eb820?auto=format&fit=crop&w=600&q=80',
-            rating: 4.6,
-            stock: 50,
-          ),
-          ProductModel(
-            id: 'prod_5',
-            name: 'Set de Bandas de Resistencia Élite (5 Niveles)',
-            description: 'Bandas de látex natural premium de alta durabilidad con anclaje para puertas, agarraderas acolchadas y bolso de transporte.',
-            price: 24.99,
-            category: 'Equipamiento',
-            imageUrl: 'https://images.unsplash.com/photo-1598289431512-b97b0917affc?auto=format&fit=crop&w=600&q=80',
-            rating: 4.9,
-            stock: 40,
-          ),
-          ProductModel(
-            id: 'prod_6',
-            name: 'Creatina Monohidratada Creapure (500g)',
-            description: '100% monohidrato de creatina micronizada de pureza alemana. Aumenta la fuerza muscular explosiva y la masa magra.',
-            price: 32.00,
-            category: 'Suplementos',
-            imageUrl: 'https://images.unsplash.com/photo-1584017911766-d451b3d0e843?auto=format&fit=crop&w=600&q=80',
-            rating: 5.0,
-            stock: 60,
-            isFeatured: true,
-          ),
-        ];
+      // 2. Catálogo de Productos (Precios oficiales en Pesos Mexicanos MXN)
+      final sampleProducts = [
+        ProductModel(
+          id: 'prod_1',
+          name: 'Whey Isolate Protein 100% Ultra (2kg)',
+          description: 'Proteína aislada de suero de leche de rápida absorción con 27g de proteína y 5.5g de BCAAs por porción. Sabor Vainilla Francesa.',
+          price: 1099.00,
+          category: 'Suplementos',
+          imageUrl: 'https://images.unsplash.com/photo-1579722821273-0f6c7d44362f?auto=format&fit=crop&w=600&q=80',
+          rating: 4.9,
+          stock: 35,
+          isFeatured: true,
+        ),
+        ProductModel(
+          id: 'prod_2',
+          name: 'Pre-Workout Explosive Energy (30 Serv)',
+          description: 'Fórmula pre-entreno con 300mg de cafeína anhidra, beta-alanina y citrulina malato para máxima vascularización y enfoque mental.',
+          price: 749.00,
+          category: 'Suplementos',
+          imageUrl: 'https://images.unsplash.com/photo-1593095948071-474c5cc2989d?auto=format&fit=crop&w=600&q=80',
+          rating: 4.8,
+          stock: 20,
+          isFeatured: true,
+        ),
+        ProductModel(
+          id: 'prod_3',
+          name: 'Cinturón de Halterofilia Cuero Genuino 10mm',
+          description: 'Soporte lumbar profesional para levantamiento de potencia (Powerlifting) y sentadillas pesadas con hebilla de acero inoxidable.',
+          price: 950.00,
+          category: 'Accesorios',
+          imageUrl: 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&w=600&q=80',
+          rating: 4.7,
+          stock: 15,
+        ),
+        ProductModel(
+          id: 'prod_4',
+          name: 'Polera Dry-Fit FitPulse Pro Athlete',
+          description: 'Camiseta técnica de compresión transpirable con tecnología anti-olor y corte ergonómico que maximiza la libertad de movimiento.',
+          price: 599.00,
+          category: 'Ropa Deportiva',
+          imageUrl: 'https://images.unsplash.com/photo-1581655353564-df123a1eb820?auto=format&fit=crop&w=600&q=80',
+          rating: 4.6,
+          stock: 50,
+        ),
+        ProductModel(
+          id: 'prod_5',
+          name: 'Set de Bandas de Resistencia Élite (5 Niveles)',
+          description: 'Bandas de látex natural premium de alta durabilidad con anclaje para puertas, agarraderas acolchadas y bolso de transporte.',
+          price: 499.00,
+          category: 'Equipamiento',
+          imageUrl: 'https://images.unsplash.com/photo-1598289431512-b97b0917affc?auto=format&fit=crop&w=600&q=80',
+          rating: 4.9,
+          stock: 40,
+        ),
+        ProductModel(
+          id: 'prod_6',
+          name: 'Creatina Monohidratada Creapure (500g)',
+          description: '100% monohidrato de creatina micronizada de pureza alemana. Aumenta la fuerza muscular explosiva y la masa magra.',
+          price: 649.00,
+          category: 'Suplementos',
+          imageUrl: 'https://images.unsplash.com/photo-1584017911766-d451b3d0e843?auto=format&fit=crop&w=600&q=80',
+          rating: 5.0,
+          stock: 60,
+          isFeatured: true,
+        ),
+      ];
 
+      final prodSnapshot = await _firestore!.collection(AppConstants.colProducts).get();
+      if (prodSnapshot.docs.isEmpty) {
         for (final p in sampleProducts) {
           await _firestore!.collection(AppConstants.colProducts).doc(p.id).set(p.toMap());
         }
-        debugPrint('[FirebaseService] Catálogo de productos sembrado en Firestore con éxito.');
+        debugPrint('[FirebaseService] Catálogo de productos sembrado en MXN.');
+      } else {
+        // Migrar precios antiguos en USD (< 100) a Pesos Mexicanos (MXN) automáticamente
+        final mxnMap = {for (final p in sampleProducts) p.id: p.price};
+        for (final doc in prodSnapshot.docs) {
+          final currentPrice = (doc.data()['price'] as num?)?.toDouble() ?? 0.0;
+          if (mxnMap.containsKey(doc.id) && currentPrice < 100.0) {
+            await doc.reference.update({'price': mxnMap[doc.id]});
+          }
+        }
       }
     } catch (e) {
       debugPrint('[FirebaseService] Aviso al inicializar datos en Firestore: $e');

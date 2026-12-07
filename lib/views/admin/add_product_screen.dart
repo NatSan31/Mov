@@ -149,7 +149,7 @@ class _AddProductContent extends StatelessWidget {
                   Expanded(
                     child: _buildField(
                       context: context,
-                      label: 'Precio (USD) *',
+                      label: 'Precio (MXN) *',
                       controller: priceCtrl,
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       validator: (v) => v == null || double.tryParse(v) == null ? 'Número válido' : null,

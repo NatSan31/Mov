@@ -14,6 +14,7 @@ import 'order_detail_screen.dart';
 enum OrdersFilter { all, shop, subscriptions }
 
 class _OrdersHistoryState extends ChangeNotifier {
+  final String userId;
   final TextEditingController searchController = TextEditingController();
 
   OrdersFilter filter = OrdersFilter.all;
@@ -25,7 +26,7 @@ class _OrdersHistoryState extends ChangeNotifier {
   List<MercadoPagoApiTransaction> apiTransactions = [];
   String? apiError;
 
-  _OrdersHistoryState() {
+  _OrdersHistoryState({required this.userId}) {
     searchController.addListener(notifyListeners);
     loadSandboxApiTransactions();
   }
@@ -63,6 +64,8 @@ class _OrdersHistoryState extends ChangeNotifier {
     }
 
     try {
+      // Sincronizar automáticamente hacia el perfil en Firestore cualquier pago nuevo de Mercado Pago
+      await service.syncMercadoPagoPaymentsToUserProfile(userId);
       apiTransactions = await service.fetchRecentSandboxPayments(limit: 25);
     } catch (e) {
       apiError = 'No se pudieron consultar las transacciones: $e';
@@ -110,8 +113,9 @@ class OrdersHistoryScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final uid = context.read<AuthProvider>().currentUser?.uid ?? '';
     return ChangeNotifierProvider(
-      create: (_) => _OrdersHistoryState(),
+      create: (_) => _OrdersHistoryState(userId: uid),
       child: const _OrdersHistoryBody(),
     );
   }

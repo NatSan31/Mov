@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
-import '../../core/services/mercado_pago_service.dart';
 import '../../core/services/pdf_receipt_service.dart';
 import '../../models/order_model.dart';
 import '../../providers/auth_provider.dart';
@@ -39,7 +38,7 @@ class OrderSuccessScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final trackingCode = 'FPX-${orderId.substring(0, orderId.length.clamp(0, 8)).toUpperCase()}-MX';
     final operationNum = mpOperationId ?? orderId.replaceAll('MP-', '').toUpperCase();
-    final amountMxn = MercadoPagoService().convertUsdToMxn(amount);
+    final amountMxn = amount;
     final isLandscape = MediaQuery.of(context).orientation == Orientation.landscape ||
         MediaQuery.of(context).size.width >= 760;
 
@@ -321,9 +320,9 @@ class OrderSuccessScreen extends StatelessWidget {
                     '\$${amountMxn.toStringAsFixed(2)} MXN',
                     style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: mpGreen),
                   ),
-                  Text(
-                    '(\$${amount.toStringAsFixed(2)} USD)',
-                    style: const TextStyle(color: Colors.grey, fontSize: 10),
+                  const Text(
+                    'Pesos Mexicanos',
+                    style: TextStyle(color: Colors.grey, fontSize: 10),
                   ),
                 ],
               ),

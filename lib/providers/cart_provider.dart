@@ -25,7 +25,7 @@ class CartProvider extends ChangeNotifier {
 
   double get discountAmount => subtotal * (_discountPercentage / 100.0);
 
-  double get shippingCost => subtotal > 70.0 || _items.isEmpty ? 0.0 : 5.0;
+  double get shippingCost => subtotal >= 1200.0 || _items.isEmpty ? 0.0 : 99.0;
 
   double get total => (subtotal - discountAmount + shippingCost).clamp(0.0, double.infinity);
 

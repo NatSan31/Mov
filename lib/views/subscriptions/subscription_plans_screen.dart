@@ -272,7 +272,7 @@ class SubscriptionPlansScreen extends StatelessWidget {
                       '\$${price.toStringAsFixed(2)}',
                       style: TextStyle(fontSize: compact ? 24 : 30, fontWeight: FontWeight.w900),
                     ),
-                    const Text('/ mes', style: TextStyle(color: Colors.grey, fontSize: 12)),
+                    const Text('MXN / mes', style: TextStyle(color: Colors.grey, fontSize: 12)),
                     if (subProvider.billingCycle == BillingCycle.yearly)
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
@@ -282,7 +282,7 @@ class SubscriptionPlansScreen extends StatelessWidget {
                           border: Border.all(color: AppColors.secondary.withOpacity(0.3)),
                         ),
                         child: Text(
-                          '\$${plan.priceYearly.toStringAsFixed(2)}/año',
+                          '\$${plan.priceYearly.toStringAsFixed(2)} MXN/año',
                           style: const TextStyle(color: AppColors.secondary, fontSize: 10, fontWeight: FontWeight.bold),
                         ),
                       ),

@@ -5,7 +5,6 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import '../../models/order_model.dart';
-import 'mercado_pago_service.dart';
 
 /// Servicio generador de comprobantes y facturas PDF reales y descargables para cada compra
 class PdfReceiptService {
@@ -37,10 +36,10 @@ class PdfReceiptService {
     final totalMxn = order.effectiveAmountMxn;
     final subtotalMxn = totalMxn * 0.862;
     final ivaMxn = totalMxn * 0.138;
-    final discountMxn = MercadoPagoService().convertUsdToMxn(order.discount);
+    final discountMxn = order.discount;
 
     final qrPayload =
-        'FITPULSE|OP:${order.displayOperationId}|TOTAL_MXN:${totalMxn.toStringAsFixed(2)}|USD:${order.total.toStringAsFixed(2)}|DATE:$dateStr|MP:${order.paymentCardBrand}';
+        'FITPULSE|OP:${order.displayOperationId}|TOTAL_MXN:${totalMxn.toStringAsFixed(2)}|DATE:$dateStr|MP:${order.paymentCardBrand}';
 
     doc.addPage(
       pw.MultiPage(
@@ -205,7 +204,7 @@ class PdfReceiptService {
             headers: const ['CANT.', 'DESCRIPCION', 'PRECIO UNIT.', 'IMPORTE MXN'],
             data: order.items.isNotEmpty
                 ? order.items.map((item) {
-                    final unitMxn = MercadoPagoService().convertUsdToMxn(item.product.price);
+                    final unitMxn = item.product.price;
                     final lineMxn = unitMxn * item.quantity;
                     return [
                       '${item.quantity}',
@@ -290,7 +289,7 @@ class PdfReceiptService {
                                 style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold, color: mpGreen),
                               ),
                               pw.Text(
-                                'Equivalente a \$${order.total.toStringAsFixed(2)} USD',
+                                'Moneda: Pesos Mexicanos (MXN)',
                                 style: pw.TextStyle(fontSize: 8, color: textMuted),
                               ),
                             ],
