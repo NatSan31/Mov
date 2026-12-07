@@ -27,6 +27,28 @@ class AuthProvider extends ChangeNotifier {
   String? _successMessage;
   String? get successMessage => _successMessage;
 
+  // Estado para vinculación automática cuando GitHub/Google comparten correo con otra cuenta
+  AuthCredential? _pendingLinkCredential;
+  String? _pendingLinkEmail;
+  String? _pendingLinkProviderName; // 'GitHub' o 'Google'
+
+  bool get hasPendingAccountLink => _pendingLinkProviderName != null;
+  String? get pendingLinkEmail => _pendingLinkEmail;
+  String? get pendingLinkProviderName => _pendingLinkProviderName;
+
+  bool get isGitHubLinked =>
+      _firebaseService.auth?.currentUser?.providerData.any((p) => p.providerId == 'github.com') ?? false;
+
+  bool get isGoogleLinked =>
+      _firebaseService.auth?.currentUser?.providerData.any((p) => p.providerId == 'google.com') ?? false;
+
+  void clearPendingLink() {
+    _pendingLinkCredential = null;
+    _pendingLinkEmail = null;
+    _pendingLinkProviderName = null;
+    notifyListeners();
+  }
+
   AuthProvider() {
     _initAuthListener();
   }
@@ -197,6 +219,7 @@ class AuthProvider extends ChangeNotifier {
   Future<bool> signInWithGoogle() async {
     _isLoading = true;
     _errorMessage = null;
+    _successMessage = null;
     notifyListeners();
 
     try {
@@ -239,6 +262,19 @@ class AuthProvider extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
       return true;
+    } on FirebaseAuthException catch (e) {
+      _isLoading = false;
+      if (e.code == 'account-exists-with-different-credential') {
+        _pendingLinkCredential = e.credential;
+        _pendingLinkEmail = e.email;
+        _pendingLinkProviderName = 'Google';
+        _errorMessage =
+            'El correo ${e.email ?? "de tu cuenta"} ya está registrado con otro método. Confirma tu cuenta para vincular Google.';
+      } else {
+        _errorMessage = _getAuthErrorMessage(e.code);
+      }
+      notifyListeners();
+      return false;
     } catch (e) {
       _isLoading = false;
       _errorMessage = 'Error al iniciar sesión con Google: $e';
@@ -250,6 +286,10 @@ class AuthProvider extends ChangeNotifier {
   Future<bool> signInWithGitHub() async {
     _isLoading = true;
     _errorMessage = null;
+    _successMessage = null;
+    _pendingLinkCredential = null;
+    _pendingLinkEmail = null;
+    _pendingLinkProviderName = null;
     notifyListeners();
 
     try {
@@ -257,7 +297,11 @@ class AuthProvider extends ChangeNotifier {
         throw Exception('Servicio de Firebase no disponible.');
       }
 
-      final GithubAuthProvider githubProvider = GithubAuthProvider();
+      final GithubAuthProvider githubProvider = GithubAuthProvider()
+        ..addScope('read:user')
+        ..addScope('user:email')
+        ..setCustomParameters({'allow_signup': 'true'});
+
       final userCredential = await _firebaseService.auth!.signInWithProvider(githubProvider);
       final firebaseUser = userCredential.user!;
 
@@ -266,7 +310,9 @@ class AuthProvider extends ChangeNotifier {
         existingUser = UserModel(
           uid: firebaseUser.uid,
           email: firebaseUser.email ?? '',
-          displayName: firebaseUser.displayName ?? 'Usuario GitHub',
+          displayName: firebaseUser.displayName ??
+              userCredential.additionalUserInfo?.username ??
+              'Usuario GitHub',
           photoUrl: firebaseUser.photoURL ?? 'https://github.com/identicons/user.png',
           authProvider: 'github.com',
           emailVerified: true,
@@ -280,9 +326,175 @@ class AuthProvider extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
       return true;
+    } on FirebaseAuthException catch (e) {
+      _isLoading = false;
+      if (e.code == 'account-exists-with-different-credential') {
+        _pendingLinkCredential = e.credential;
+        _pendingLinkEmail = e.email;
+        _pendingLinkProviderName = 'GitHub';
+        _errorMessage =
+            'Tu cuenta de GitHub (${e.email ?? "correo vinculado"}) coincide con una cuenta existente en FitPulse. Confirma tu método original una sola vez para vincularla.';
+      } else if (e.code == 'web-context-cancelled' || e.code == 'canceled' || e.code == 'user-cancelled') {
+        _errorMessage = null; // El usuario cerró la ventana de GitHub voluntariamente
+      } else {
+        _errorMessage = _getAuthErrorMessage(e.code);
+      }
+      notifyListeners();
+      return false;
     } catch (e) {
       _isLoading = false;
-      _errorMessage = 'Error al iniciar sesión con GitHub: $e';
+      _errorMessage = 'No se pudo completar el acceso con GitHub: $e';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Vincula la credencial pendiente de GitHub/Google iniciando sesión primero con Correo y Contraseña
+  Future<bool> linkPendingWithEmailPassword(String email, String password) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      if (_firebaseService.auth == null) {
+        throw Exception('Servicio de Firebase no disponible.');
+      }
+
+      final cred = await _firebaseService.auth!.signInWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      );
+
+      final firebaseUser = cred.user;
+      if (firebaseUser == null) {
+        throw Exception('No se pudo validar la cuenta existente.');
+      }
+
+      await _completeCredentialLink(firebaseUser);
+      return true;
+    } on FirebaseAuthException catch (e) {
+      _isLoading = false;
+      _errorMessage = _getAuthErrorMessage(e.code);
+      notifyListeners();
+      return false;
+    } catch (e) {
+      _isLoading = false;
+      _errorMessage = 'Error al vincular la cuenta: $e';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Vincula la credencial pendiente de GitHub iniciando sesión primero con Google
+  Future<bool> linkPendingWithGoogle() async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      if (_firebaseService.auth == null) {
+        throw Exception('Servicio de Firebase no disponible.');
+      }
+
+      final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
+      if (googleUser == null) {
+        _isLoading = false;
+        notifyListeners();
+        return false;
+      }
+
+      final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
+      final googleCred = GoogleAuthProvider.credential(
+        accessToken: googleAuth.accessToken,
+        idToken: googleAuth.idToken,
+      );
+
+      final userCred = await _firebaseService.auth!.signInWithCredential(googleCred);
+      final firebaseUser = userCred.user;
+      if (firebaseUser == null) {
+        throw Exception('No se pudo validar la cuenta de Google.');
+      }
+
+      await _completeCredentialLink(firebaseUser);
+      return true;
+    } on FirebaseAuthException catch (e) {
+      _isLoading = false;
+      _errorMessage = _getAuthErrorMessage(e.code);
+      notifyListeners();
+      return false;
+    } catch (e) {
+      _isLoading = false;
+      _errorMessage = 'Error al vincular con Google: $e';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<void> _completeCredentialLink(User firebaseUser) async {
+    try {
+      if (_pendingLinkCredential != null) {
+        await firebaseUser.linkWithCredential(_pendingLinkCredential!);
+      } else if (_pendingLinkProviderName == 'GitHub') {
+        final githubProvider = GithubAuthProvider()
+          ..addScope('read:user')
+          ..addScope('user:email');
+        await firebaseUser.linkWithProvider(githubProvider);
+      }
+    } on FirebaseAuthException catch (e) {
+      // Si ya estaba vinculado previamente, permitimos continuar sin bloquear
+      if (e.code != 'provider-already-linked') {
+        rethrow;
+      }
+    }
+
+    await firebaseUser.reload();
+    final reloadedUser = _firebaseService.auth!.currentUser ?? firebaseUser;
+    final profile = await _firebaseService.getUserProfile(reloadedUser.uid);
+
+    _currentUser = profile ?? _mapFirebaseUser(reloadedUser);
+    _status = AuthStatus.authenticated;
+    _pendingLinkCredential = null;
+    _pendingLinkEmail = null;
+    _pendingLinkProviderName = null;
+    _successMessage = '¡Cuenta de GitHub vinculada correctamente! Ya puedes acceder en un toque.';
+    _isLoading = false;
+    notifyListeners();
+  }
+
+  /// Permite a un usuario ya autenticado vincular su cuenta de GitHub desde el Perfil
+  Future<bool> linkGitHubFromProfile() async {
+    final user = _firebaseService.auth?.currentUser;
+    if (user == null) return false;
+
+    _isLoading = true;
+    _errorMessage = null;
+    _successMessage = null;
+    notifyListeners();
+
+    try {
+      final githubProvider = GithubAuthProvider()
+        ..addScope('read:user')
+        ..addScope('user:email');
+      await user.linkWithProvider(githubProvider);
+      await user.reload();
+
+      _successMessage = 'Tu cuenta de GitHub ha sido vinculada correctamente.';
+      _isLoading = false;
+      notifyListeners();
+      return true;
+    } on FirebaseAuthException catch (e) {
+      _isLoading = false;
+      if (e.code == 'provider-already-linked') {
+        _successMessage = 'Tu cuenta ya está vinculada con GitHub.';
+        notifyListeners();
+        return true;
+      }
+      _errorMessage = _getAuthErrorMessage(e.code);
+      notifyListeners();
+      return false;
+    } catch (e) {
+      _isLoading = false;
+      _errorMessage = 'No se pudo vincular GitHub: $e';
       notifyListeners();
       return false;
     }
@@ -448,6 +660,18 @@ class AuthProvider extends ChangeNotifier {
         return 'La contraseña introducida es incorrecta o las credenciales no son válidas.';
       case 'email-already-in-use':
         return 'Ya existe una cuenta registrada con este correo electrónico.';
+      case 'account-exists-with-different-credential':
+        return 'Este correo ya está registrado con otro método de acceso. Vincula tu cuenta para iniciar sesión con GitHub.';
+      case 'credential-already-in-use':
+        return 'Esta cuenta de GitHub ya se encuentra vinculada a otro usuario de FitPulse.';
+      case 'provider-already-linked':
+        return 'Tu cuenta ya está vinculada con este proveedor.';
+      case 'operation-not-allowed':
+        return 'El proveedor GitHub/Google no está habilitado en la consola de Firebase Authentication.';
+      case 'invalid-cert-hash':
+        return 'Certificado SHA-1 / SHA-256 de la app no registrado en Firebase Console.';
+      case 'network-request-failed':
+        return 'Sin conexión a internet. Verifica tu red e intenta nuevamente.';
       case 'invalid-email':
         return 'El formato del correo electrónico no es válido.';
       case 'weak-password':
@@ -455,7 +679,7 @@ class AuthProvider extends ChangeNotifier {
       case 'user-disabled':
         return 'Esta cuenta ha sido inhabilitada.';
       default:
-        return 'Error de autenticación: $code';
+        return 'Error de autenticación ($code). Intenta de nuevo.';
     }
   }
 }
