@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/mercado_pago_service.dart';
+import '../../core/services/pdf_receipt_service.dart';
+import '../../models/order_model.dart';
+import '../../providers/auth_provider.dart';
 import '../dashboard/main_navigation_screen.dart';
 import '../../widgets/custom_button.dart';
 
@@ -13,6 +17,7 @@ class OrderSuccessScreen extends StatelessWidget {
   final String? mpPaymentMethod;
   final String? mpAuthCode;
   final String? mpReference;
+  final OrderModel? order;
 
   const OrderSuccessScreen({
     super.key,
@@ -24,6 +29,7 @@ class OrderSuccessScreen extends StatelessWidget {
     this.mpPaymentMethod,
     this.mpAuthCode,
     this.mpReference,
+    this.order,
   });
 
   static const Color mpBlue = Color(0xFF009EE3);
@@ -329,15 +335,61 @@ class OrderSuccessScreen extends StatelessWidget {
   }
 
   Widget _buildReturnButton(BuildContext context) {
-    return CustomButton(
-      text: 'VOLVER AL INICIO',
-      icon: Icons.home,
-      onPressed: () {
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const MainNavigationScreen()),
-          (route) => false,
+    final user = context.read<AuthProvider>().currentUser;
+    final effectiveOrder = order ??
+        OrderModel(
+          id: orderId,
+          userId: user?.uid ?? '',
+          items: [],
+          subtotal: amount,
+          total: amount,
+          createdAt: DateTime.now(),
+          status: 'Aprobado vía Mercado Pago',
+          paymentLast4: 'MP',
+          paymentCardBrand: 'Mercado Pago',
+          mercadoPagoOperationId: mpOperationId,
+          authorizationCode: mpAuthCode,
+          paymentMethodLabel: mpPaymentMethod,
+          referenceCode: mpReference,
+          isSubscription: isSubscription,
         );
-      },
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: mpBlue,
+            side: const BorderSide(color: mpBlue, width: 1.5),
+            minimumSize: const Size(double.infinity, 50),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          icon: const Icon(Icons.picture_as_pdf_outlined, size: 20),
+          label: const Text(
+            'VER Y DESCARGAR COMPROBANTE PDF',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+          ),
+          onPressed: () {
+            PdfReceiptService().openPdfPreviewScreen(
+              context,
+              order: effectiveOrder,
+              buyerName: user?.displayName ?? 'Atleta FitPulse',
+              buyerEmail: user?.email ?? 'cliente@fitpulse.club',
+            );
+          },
+        ),
+        const SizedBox(height: 12),
+        CustomButton(
+          text: 'VOLVER AL INICIO',
+          icon: Icons.home,
+          onPressed: () {
+            Navigator.of(context).pushAndRemoveUntil(
+              MaterialPageRoute(builder: (_) => const MainNavigationScreen()),
+              (route) => false,
+            );
+          },
+        ),
+      ],
     );
   }
 
@@ -516,16 +568,33 @@ class OrderSuccessScreen extends StatelessWidget {
                   minimumSize: const Size(double.infinity, 44),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                icon: const Icon(Icons.download, size: 18),
-                label: const Text('DESCARGAR XML & PDF', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                icon: const Icon(Icons.picture_as_pdf, size: 18),
+                label: const Text('GENERAR Y DESCARGAR PDF', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                 onPressed: () {
                   Navigator.of(ctx).pop();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('📄 Comprobante fiscal y recibo de Mercado Pago descargados.'),
-                      backgroundColor: mpGreen,
-                      duration: Duration(seconds: 3),
-                    ),
+                  final user = context.read<AuthProvider>().currentUser;
+                  final effectiveOrder = order ??
+                      OrderModel(
+                        id: orderId,
+                        userId: user?.uid ?? '',
+                        items: [],
+                        subtotal: amount,
+                        total: amount,
+                        createdAt: DateTime.now(),
+                        status: 'Aprobado vía Mercado Pago',
+                        paymentLast4: 'MP',
+                        paymentCardBrand: 'Mercado Pago',
+                        mercadoPagoOperationId: mpOperationId,
+                        authorizationCode: mpAuthCode,
+                        paymentMethodLabel: mpPaymentMethod,
+                        referenceCode: mpReference,
+                        isSubscription: isSubscription,
+                      );
+                  PdfReceiptService().openPdfPreviewScreen(
+                    context,
+                    order: effectiveOrder,
+                    buyerName: user?.displayName ?? 'Atleta FitPulse',
+                    buyerEmail: user?.email ?? 'cliente@fitpulse.club',
                   );
                 },
               ),

@@ -7,10 +7,14 @@ import '../../core/utils/responsive_layout.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../core/services/firebase_service.dart';
+import '../../core/services/pdf_receipt_service.dart';
 import '../../models/order_model.dart';
 import '../../widgets/cached_network_image_wrapper.dart';
+import '../../widgets/mercado_pago_sandbox_dialog.dart';
 import '../auth/login_screen.dart';
 import '../notifications/notification_topics_screen.dart';
+import '../orders/order_detail_screen.dart';
+import '../orders/orders_history_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -224,6 +228,14 @@ class ProfileScreen extends StatelessWidget {
             title: const Text('Membresía Activa'),
             subtitle: Text((user?.subscriptionTier ?? 'Smart Basic').toUpperCase()),
           ),
+          const Divider(height: 1, indent: 56, color: Colors.white12),
+          ListTile(
+            leading: const Icon(Icons.handshake_outlined, color: Color(0xFF009EE3)),
+            title: const Text('Mercado Pago Developers'),
+            subtitle: const Text('Configurar Sandbox y ver transacciones'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => showMercadoPagoSandboxDialog(context),
+          ),
         ],
       ),
     );
@@ -231,16 +243,37 @@ class ProfileScreen extends StatelessWidget {
     final ordersSection = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'MIS PEDIDOS & HISTORIAL',
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w900,
-            letterSpacing: 1.2,
-            color: Colors.grey,
-          ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'MIS COMPRAS & COMPROBANTES',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1.1,
+                color: Colors.grey,
+              ),
+            ),
+            TextButton.icon(
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                minimumSize: Size.zero,
+              ),
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const OrdersHistoryScreen()),
+                );
+              },
+              icon: const Icon(Icons.open_in_new, size: 14, color: Color(0xFF009EE3)),
+              label: const Text(
+                'Ver todas',
+                style: TextStyle(color: Color(0xFF009EE3), fontWeight: FontWeight.bold, fontSize: 12),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         StreamBuilder<List<OrderModel>>(
           stream: FirebaseService().streamUserOrders(user?.uid ?? ''),
           builder: (context, snapshot) {
@@ -262,82 +295,209 @@ class ProfileScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: Colors.white10),
                 ),
-                child: const Row(
+                child: Column(
                   children: [
-                    Icon(Icons.receipt_long, color: Colors.grey),
-                    SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Aún no has realizado pedidos. Compra en la tienda Pro Shop para ver tus comprobantes aquí.',
-                        style: TextStyle(color: Colors.grey, fontSize: 12),
+                    const Row(
+                      children: [
+                        Icon(Icons.receipt_long, color: Colors.grey),
+                        SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'Aún no has realizado compras. Adquiere productos o membresías para consultar detalles y descargar recibos PDF.',
+                            style: TextStyle(color: Colors.grey, fontSize: 12),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF009EE3),
+                        side: const BorderSide(color: Color(0xFF009EE3)),
+                        minimumSize: const Size(double.infinity, 40),
                       ),
+                      icon: const Icon(Icons.cloud_sync_outlined, size: 16),
+                      label: const Text('ABRIR PANEL DE TRANSACCIONES MP', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const OrdersHistoryScreen()),
+                        );
+                      },
                     ),
                   ],
                 ),
               );
             }
 
-            return ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: orders.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 10),
-              itemBuilder: (context, idx) {
-                final order = orders[idx];
-                return Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).cardTheme.color ?? AppColors.darkCard,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.secondary.withOpacity(0.35)),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: AppColors.secondary.withOpacity(0.15),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(Icons.local_shipping_outlined, color: AppColors.secondary, size: 22),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+            final totalMxn = orders.fold<double>(0.0, (s, o) => s + o.effectiveAmountMxn);
+            final previewOrders = orders.take(4).toList();
+
+            return Column(
+              children: [
+                // Resumen rápido interactivo de compras
+                InkWell(
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const OrdersHistoryScreen()),
+                    );
+                  },
+                  borderRadius: BorderRadius.circular(14),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    margin: const EdgeInsets.only(bottom: 12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF009EE3).withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFF009EE3).withOpacity(0.35)),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
                           children: [
-                            Text(
-                              'Pedido #${order.id.substring(0, order.id.length.clamp(0, 12)).toUpperCase()}',
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                            const Icon(Icons.analytics_outlined, color: Color(0xFF009EE3), size: 20),
+                            const SizedBox(width: 10),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${orders.length} ${orders.length == 1 ? "compra registrada" : "compras registradas"}',
+                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                                ),
+                                Text(
+                                  'Total invertido: \$${totalMxn.toStringAsFixed(2)} MXN',
+                                  style: const TextStyle(color: Colors.grey, fontSize: 11),
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '${order.items.length} artículos • ${order.paymentCardBrand} •••• ${order.paymentLast4}',
-                              style: const TextStyle(color: Colors.grey, fontSize: 11),
-                            ),
-                            const SizedBox(height: 4),
+                          ],
+                        ),
+                        const Icon(Icons.chevron_right, color: Color(0xFF009EE3)),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // Tarjetas interactivas de cada compra (ver detalle + botón directo PDF)
+                ListView.separated(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: previewOrders.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 10),
+                  itemBuilder: (context, idx) {
+                    final order = previewOrders[idx];
+                    final firstTitle = order.items.isNotEmpty
+                        ? order.items.first.product.name
+                        : (order.isSubscription ? 'Membresía FitPulse' : 'Pedido #${order.displayOperationId}');
+
+                    return InkWell(
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => OrderDetailScreen(order: order)),
+                        );
+                      },
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).cardTheme.color ?? AppColors.darkCard,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: AppColors.secondary.withOpacity(0.35)),
+                        ),
+                        child: Row(
+                          children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: Colors.green.withOpacity(0.2),
-                                borderRadius: BorderRadius.circular(6),
+                                color: (order.isSubscription ? AppColors.primary : const Color(0xFF009EE3))
+                                    .withOpacity(0.15),
+                                borderRadius: BorderRadius.circular(12),
                               ),
-                              child: Text(
-                                order.status,
-                                style: const TextStyle(color: Colors.greenAccent, fontSize: 10, fontWeight: FontWeight.bold),
+                              child: Icon(
+                                order.isSubscription ? Icons.card_membership : Icons.local_shipping_outlined,
+                                color: order.isSubscription ? AppColors.primary : const Color(0xFF009EE3),
+                                size: 20,
                               ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    firstTitle,
+                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Op #${order.displayOperationId} • ${order.paymentCardBrand} •••• ${order.paymentLast4}',
+                                    style: const TextStyle(color: Colors.grey, fontSize: 11),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Row(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: Colors.green.withOpacity(0.2),
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          '\$${order.effectiveAmountMxn.toStringAsFixed(0)} MXN',
+                                          style: const TextStyle(
+                                            color: Colors.greenAccent,
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      const Text(
+                                        'Toca para detalle',
+                                        style: TextStyle(color: Color(0xFF009EE3), fontSize: 10, fontWeight: FontWeight.w600),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Descargar PDF',
+                              icon: const Icon(Icons.picture_as_pdf, color: AppColors.primaryLight, size: 22),
+                              onPressed: () {
+                                PdfReceiptService().openPdfPreviewScreen(
+                                  context,
+                                  order: order,
+                                  buyerName: user?.displayName ?? 'Atleta FitPulse',
+                                  buyerEmail: user?.email ?? 'cliente@fitpulse.club',
+                                );
+                              },
                             ),
                           ],
                         ),
                       ),
-                      Text(
-                        '\$${order.total.toStringAsFixed(2)}',
-                        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
-                      ),
-                    ],
+                    );
+                  },
+                ),
+                if (orders.length > 4) ...[
+                  const SizedBox(height: 10),
+                  TextButton(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const OrdersHistoryScreen()),
+                      );
+                    },
+                    child: Text(
+                      'Ver las ${orders.length} compras y filtros completos →',
+                      style: const TextStyle(color: Color(0xFF009EE3), fontWeight: FontWeight.bold),
+                    ),
                   ),
-                );
-              },
+                ],
+              ],
             );
           },
         ),
