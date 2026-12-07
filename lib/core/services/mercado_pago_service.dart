@@ -304,9 +304,11 @@ class MercadoPagoService {
           ];
         }
 
-        final payload = {
+        // IMPORTANTE: En Mercado Pago Sandbox, enviar un correo real (ej. @gmail.com)
+        // junto a un vendedor de prueba provoca "Una de las partes es de prueba".
+        // Solo enviamos payer.email si corresponde a una cuenta @testuser.com.
+        final Map<String, dynamic> payload = {
           'items': itemsPayload,
-          'payer': {'email': payerEmail},
           'external_reference': extRef,
           'statement_descriptor': 'FITPULSE CLUB',
           'back_urls': {
@@ -316,6 +318,9 @@ class MercadoPagoService {
           },
           'auto_return': 'approved',
         };
+        if (payerEmail.toLowerCase().endsWith('@testuser.com')) {
+          payload['payer'] = {'email': payerEmail};
+        }
 
         request.write(jsonEncode(payload));
         final response = await request.close().timeout(const Duration(seconds: 8));

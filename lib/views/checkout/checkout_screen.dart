@@ -78,24 +78,21 @@ class _MercadoPagoCheckoutView extends StatelessWidget {
               ),
               child: const Icon(Icons.handshake_outlined, color: Colors.white, size: 18),
             ),
-            const SizedBox(width: 10),
-            const Flexible(
-              child: Text(
-                'Mercado Pago',
-                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18, letterSpacing: 0.3),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
             const SizedBox(width: 8),
+            const Text(
+              'Mercado Pago',
+              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, letterSpacing: 0.2),
+            ),
+            const SizedBox(width: 6),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
                 color: Colors.white.withOpacity(0.16),
                 borderRadius: BorderRadius.circular(6),
               ),
               child: const Text(
-                'CHECKOUT PRO',
-                style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, letterSpacing: 0.8),
+                'PRO',
+                style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, letterSpacing: 0.6),
               ),
             ),
           ],
@@ -150,7 +147,7 @@ class _MercadoPagoCheckoutView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _buildMercadoPagoSummaryCard(context, conceptTitle, totalUsd, totalMxn),
+          _buildMercadoPagoSummaryCard(context, mp, cart, conceptTitle, totalUsd, totalMxn),
           const SizedBox(height: 14),
           _buildRealSandboxCard(context, mp, auth, cart, subscription, conceptTitle, totalUsd, totalMxn),
           const SizedBox(height: 14),
@@ -190,7 +187,7 @@ class _MercadoPagoCheckoutView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildMercadoPagoSummaryCard(context, conceptTitle, totalUsd, totalMxn),
+                _buildMercadoPagoSummaryCard(context, mp, cart, conceptTitle, totalUsd, totalMxn),
                 const SizedBox(height: 12),
                 _buildRealSandboxCard(context, mp, auth, cart, subscription, conceptTitle, totalUsd, totalMxn),
                 const SizedBox(height: 12),
@@ -225,10 +222,15 @@ class _MercadoPagoCheckoutView extends StatelessWidget {
 
   Widget _buildMercadoPagoSummaryCard(
     BuildContext context,
+    MercadoPagoProvider mp,
+    CartProvider cart,
     String conceptTitle,
     double totalUsd,
     double totalMxn,
   ) {
+    final isMsi = mp.selectedMethod == MercadoPagoMethod.card && mp.selectedInstallments > 1;
+    final perMonthMxn = totalMxn / mp.selectedInstallments;
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -277,27 +279,57 @@ class _MercadoPagoCheckoutView extends StatelessWidget {
             conceptTitle,
             style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
           ),
-          const SizedBox(height: 10),
+          if (!isSubscription && cart.items.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            ...cart.items.map((item) => Padding(
+                  padding: const EdgeInsets.only(bottom: 3),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '• ${item.quantity}x ${item.product.name}',
+                          style: const TextStyle(color: Colors.white70, fontSize: 11),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '\$${mp.convertToMxn(item.totalPrice).toStringAsFixed(2)} MXN',
+                        style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
+                )),
+          ],
+          const Divider(height: 18, color: Colors.white24),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '\$${totalMxn.toStringAsFixed(2)} MXN',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 24,
-                      fontWeight: FontWeight.w900,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isMsi
+                          ? '${mp.selectedInstallments}x \$${perMonthMxn.toStringAsFixed(2)} MXN'
+                          : '\$${totalMxn.toStringAsFixed(2)} MXN',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 23,
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
-                  ),
-                  Text(
-                    'Equivalente a \$${totalUsd.toStringAsFixed(2)} USD',
-                    style: const TextStyle(color: Colors.white60, fontSize: 11),
-                  ),
-                ],
+                    Text(
+                      isMsi
+                          ? 'Total \$${totalMxn.toStringAsFixed(2)} MXN (\$${totalUsd.toStringAsFixed(2)} USD) • Sin intereses'
+                          : 'Total carrito: \$${totalUsd.toStringAsFixed(2)} USD (Tipo de cambio \$19.85)',
+                      style: const TextStyle(color: Colors.white70, fontSize: 11),
+                    ),
+                  ],
+                ),
               ),
               const Icon(Icons.lock_outline, color: Colors.white54, size: 22),
             ],
@@ -1007,10 +1039,36 @@ class _MercadoPagoCheckoutView extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const Text(
-                    'Checkout Pro abierto en tu navegador. Al completar el pago en Mercado Pago Sandbox, presiona verificar:',
+                    'Checkout Pro listo. Si tu navegador tiene abierta tu cuenta personal de Mercado Libre, copia el enlace y ábrelo en una pestaña Incógnito con tu Buyer Test User:',
                     style: TextStyle(fontSize: 11),
                   ),
                   const SizedBox(height: 8),
+                  if (mp.pendingWebPreference?.sandboxInitPoint != null) ...[
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: CheckoutScreen.mpBlue,
+                        side: const BorderSide(color: CheckoutScreen.mpBlue),
+                        minimumSize: const Size(double.infinity, 36),
+                      ),
+                      icon: const Icon(Icons.copy, size: 15),
+                      label: const Text(
+                        'COPIAR ENLACE SANDBOX (PARA INCÓGNITO)',
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                      ),
+                      onPressed: () {
+                        Clipboard.setData(
+                          ClipboardData(text: mp.pendingWebPreference!.sandboxInitPoint!),
+                        );
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Enlace copiado. Pégalo en Chrome Incógnito e inicia sesión con tu cuenta Comprador de prueba.'),
+                            backgroundColor: CheckoutScreen.mpBlue,
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   Row(
                     children: [
                       Expanded(
