@@ -93,12 +93,19 @@ class CartProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Procesa el pago de la orden y persiste en Firebase Firestore
+  /// Procesa el pago de la orden y persiste en Firebase Firestore con todos los metadatos de Mercado Pago
   Future<OrderModel?> processOrder({
     required String userId,
     required String cardLast4,
     required String cardBrand,
     String? mercadoPagoOperationId,
+    String? mercadoPagoPreferenceId,
+    String? authorizationCode,
+    String? paymentMethodLabel,
+    int installments = 1,
+    double? amountMxn,
+    String? referenceCode,
+    bool isSandboxReal = false,
     String status = 'Aprobado vía Mercado Pago',
   }) async {
     if (_items.isEmpty) return null;
@@ -118,6 +125,15 @@ class CartProvider extends ChangeNotifier {
         status: status,
         paymentLast4: cardLast4,
         paymentCardBrand: cardBrand,
+        mercadoPagoOperationId: mercadoPagoOperationId,
+        mercadoPagoPreferenceId: mercadoPagoPreferenceId,
+        authorizationCode: authorizationCode,
+        paymentMethodLabel: paymentMethodLabel,
+        installments: installments,
+        amountMxn: amountMxn,
+        referenceCode: referenceCode,
+        isSandboxReal: isSandboxReal,
+        isSubscription: false,
       );
 
       await _firebaseService.saveOrder(order);

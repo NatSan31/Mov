@@ -8,9 +8,20 @@ class OrderModel {
   final double discount;
   final double total;
   final DateTime createdAt;
-  final String status; // 'Completado', 'Procesando', 'En camino'
+  final String status; // 'Aprobado vía Mercado Pago', 'Completado', 'Pendiente', etc.
   final String paymentLast4;
   final String paymentCardBrand;
+
+  // Metadatos completos de Mercado Pago (compatibles hacia atrás con órdenes previas)
+  final String? mercadoPagoOperationId;
+  final String? mercadoPagoPreferenceId;
+  final String? authorizationCode;
+  final String? paymentMethodLabel;
+  final int installments;
+  final double? amountMxn;
+  final String? referenceCode;
+  final bool isSandboxReal;
+  final bool isSubscription;
 
   OrderModel({
     required this.id,
@@ -23,7 +34,21 @@ class OrderModel {
     this.status = 'Completado',
     required this.paymentLast4,
     required this.paymentCardBrand,
+    this.mercadoPagoOperationId,
+    this.mercadoPagoPreferenceId,
+    this.authorizationCode,
+    this.paymentMethodLabel,
+    this.installments = 1,
+    this.amountMxn,
+    this.referenceCode,
+    this.isSandboxReal = false,
+    this.isSubscription = false,
   });
+
+  double get effectiveAmountMxn => amountMxn ?? double.parse((total * 19.85).toStringAsFixed(2));
+
+  String get displayOperationId =>
+      mercadoPagoOperationId ?? id.replaceAll('MP-', '').substring(0, id.replaceAll('MP-', '').length.clamp(0, 12)).toUpperCase();
 
   Map<String, dynamic> toMap() {
     return {
@@ -37,6 +62,15 @@ class OrderModel {
       'status': status,
       'paymentLast4': paymentLast4,
       'paymentCardBrand': paymentCardBrand,
+      'mercadoPagoOperationId': mercadoPagoOperationId,
+      'mercadoPagoPreferenceId': mercadoPagoPreferenceId,
+      'authorizationCode': authorizationCode,
+      'paymentMethodLabel': paymentMethodLabel,
+      'installments': installments,
+      'amountMxn': effectiveAmountMxn,
+      'referenceCode': referenceCode,
+      'isSandboxReal': isSandboxReal,
+      'isSubscription': isSubscription,
     };
   }
 
@@ -56,7 +90,16 @@ class OrderModel {
           : DateTime.now(),
       status: map['status'] ?? 'Completado',
       paymentLast4: map['paymentLast4'] ?? '0000',
-      paymentCardBrand: map['paymentCardBrand'] ?? 'Visa',
+      paymentCardBrand: map['paymentCardBrand'] ?? 'Mercado Pago',
+      mercadoPagoOperationId: map['mercadoPagoOperationId']?.toString(),
+      mercadoPagoPreferenceId: map['mercadoPagoPreferenceId']?.toString(),
+      authorizationCode: map['authorizationCode']?.toString(),
+      paymentMethodLabel: map['paymentMethodLabel']?.toString(),
+      installments: (map['installments'] as num?)?.toInt() ?? 1,
+      amountMxn: (map['amountMxn'] as num?)?.toDouble(),
+      referenceCode: map['referenceCode']?.toString(),
+      isSandboxReal: map['isSandboxReal'] == true,
+      isSubscription: map['isSubscription'] == true,
     );
   }
 }

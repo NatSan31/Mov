@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../models/cart_item_model.dart';
 
 enum MercadoPagoMethod {
   card,
@@ -17,6 +19,8 @@ class MercadoPagoPreference {
   final double amountMxn;
   final String description;
   final String? sandboxInitPoint;
+  final String? initPoint;
+  final bool isLiveSandboxApi;
 
   const MercadoPagoPreference({
     required this.preferenceId,
@@ -25,6 +29,8 @@ class MercadoPagoPreference {
     required this.amountMxn,
     required this.description,
     this.sandboxInitPoint,
+    this.initPoint,
+    this.isLiveSandboxApi = false,
   });
 }
 
@@ -41,8 +47,9 @@ class MercadoPagoPaymentResult {
   final int installments;
   final double amountUsd;
   final double amountMxn;
-  final String? referenceCode; // Para OXXO o CLABE SPEI
+  final String? referenceCode;
   final String? errorMessage;
+  final bool isSandboxReal;
   final DateTime processedAt;
 
   const MercadoPagoPaymentResult({
@@ -60,28 +67,169 @@ class MercadoPagoPaymentResult {
     required this.amountMxn,
     this.referenceCode,
     this.errorMessage,
+    this.isSandboxReal = false,
     required this.processedAt,
   });
 }
 
-/// Servicio de integración con Mercado Pago Checkout Pro (Sandbox + API REST v1)
+/// Registro de transacción obtenido directamente desde la API de Mercado Pago Developers (/v1/payments/search)
+class MercadoPagoApiTransaction {
+  final String id;
+  final String status;
+  final String statusDetail;
+  final String description;
+  final double amount;
+  final String currencyId;
+  final String paymentMethodId;
+  final String paymentTypeId;
+  final int installments;
+  final String last4;
+  final String payerEmail;
+  final String? externalReference;
+  final DateTime dateCreated;
+
+  const MercadoPagoApiTransaction({
+    required this.id,
+    required this.status,
+    required this.statusDetail,
+    required this.description,
+    required this.amount,
+    required this.currencyId,
+    required this.paymentMethodId,
+    required this.paymentTypeId,
+    required this.installments,
+    required this.last4,
+    required this.payerEmail,
+    this.externalReference,
+    required this.dateCreated,
+  });
+
+  factory MercadoPagoApiTransaction.fromApiJson(Map<String, dynamic> json) {
+    final card = json['card'] as Map<String, dynamic>?;
+    final payer = json['payer'] as Map<String, dynamic>?;
+    return MercadoPagoApiTransaction(
+      id: json['id']?.toString() ?? '',
+      status: json['status']?.toString() ?? 'unknown',
+      statusDetail: json['status_detail']?.toString() ?? '',
+      description: json['description']?.toString() ?? 'Compra FitPulse',
+      amount: (json['transaction_amount'] as num?)?.toDouble() ?? 0.0,
+      currencyId: json['currency_id']?.toString() ?? 'MXN',
+      paymentMethodId: (json['payment_method_id']?.toString() ?? 'mp').toUpperCase(),
+      paymentTypeId: json['payment_type_id']?.toString() ?? '',
+      installments: (json['installments'] as num?)?.toInt() ?? 1,
+      last4: card?['last_four_digits']?.toString() ?? 'MP',
+      payerEmail: payer?['email']?.toString() ?? '',
+      externalReference: json['external_reference']?.toString(),
+      dateCreated: DateTime.tryParse(json['date_created']?.toString() ?? '') ?? DateTime.now(),
+    );
+  }
+}
+
+class MercadoPagoAccountInfo {
+  final bool connected;
+  final String? nickname;
+  final String? email;
+  final String? siteId;
+  final String? error;
+
+  const MercadoPagoAccountInfo({
+    required this.connected,
+    this.nickname,
+    this.email,
+    this.siteId,
+    this.error,
+  });
+}
+
+/// Servicio completo de Mercado Pago Developers (Sandbox API REST + Checkout Pro)
 class MercadoPagoService {
   static final MercadoPagoService _instance = MercadoPagoService._internal();
   factory MercadoPagoService() => _instance;
   MercadoPagoService._internal();
 
-  /// Tipo de cambio referencial USD -> MXN utilizado por Mercado Pago México
   static const double usdToMxnRate = 19.85;
+  static const String _prefTokenKey = 'mp_sandbox_access_token';
+  static const String _prefPublicKey = 'mp_sandbox_public_key';
 
-  /// Token opcional de pruebas de Mercado Pago Developers (TEST-...).
-  /// Si está vacío, opera con el motor local Mercado Pago Sandbox compatible 100% offline.
-  static const String _sandboxAccessToken = '';
+  /// Token opcional embebido (si el desarrollador desea preconfigurarlo en código)
+  static const String defaultSandboxAccessToken = '';
 
   final Random _random = Random();
 
   double convertUsdToMxn(double usd) => double.parse((usd * usdToMxnRate).toStringAsFixed(2));
 
-  /// Genera una referencia OXXO Pay realista de 14 dígitos
+  Future<String> getAccessToken() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(_prefTokenKey)?.trim() ?? '';
+      if (saved.isNotEmpty) return saved;
+    } catch (_) {}
+    return defaultSandboxAccessToken;
+  }
+
+  Future<String> getPublicKey() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getString(_prefPublicKey)?.trim() ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  Future<void> saveCredentials({required String accessToken, String publicKey = ''}) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_prefTokenKey, accessToken.trim());
+    await prefs.setString(_prefPublicKey, publicKey.trim());
+  }
+
+  Future<void> clearCredentials() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_prefTokenKey);
+    await prefs.remove(_prefPublicKey);
+  }
+
+  Future<bool> hasLiveSandboxToken() async {
+    final token = await getAccessToken();
+    return token.isNotEmpty;
+  }
+
+  /// Valida el Access Token contra GET https://api.mercadopago.com/users/me
+  Future<MercadoPagoAccountInfo> testSandboxConnection(String token) async {
+    final cleanToken = token.trim();
+    if (cleanToken.isEmpty) {
+      return const MercadoPagoAccountInfo(connected: false, error: 'Ingresa un Access Token válido (TEST-...).');
+    }
+
+    try {
+      final client = HttpClient()..connectionTimeout = const Duration(seconds: 6);
+      final req = await client.getUrl(Uri.parse('https://api.mercadopago.com/users/me'));
+      req.headers.set('Authorization', 'Bearer $cleanToken');
+      final res = await req.close().timeout(const Duration(seconds: 6));
+      final body = await res.transform(utf8.decoder).join();
+      client.close();
+
+      if (res.statusCode == 200) {
+        final data = jsonDecode(body) as Map<String, dynamic>;
+        return MercadoPagoAccountInfo(
+          connected: true,
+          nickname: data['nickname']?.toString(),
+          email: data['email']?.toString(),
+          siteId: data['site_id']?.toString(),
+        );
+      } else {
+        return MercadoPagoAccountInfo(
+          connected: false,
+          error: 'Token rechazado por Mercado Pago (HTTP ${res.statusCode}). Verifica tus credenciales de prueba.',
+        );
+      }
+    } catch (e) {
+      return MercadoPagoAccountInfo(
+        connected: false,
+        error: 'Error de red conectando con api.mercadopago.com: $e',
+      );
+    }
+  }
+
   String generateOxxoReference() {
     final p1 = 9300 + _random.nextInt(699);
     final p2 = 1000 + _random.nextInt(8999);
@@ -90,15 +238,13 @@ class MercadoPagoService {
     return '$p1 $p2 $p3 $p4';
   }
 
-  /// Genera una CLABE interbancaria STP de Mercado Pago México (18 dígitos)
   String generateSpeiClabe() {
     final suffix = List.generate(10, (_) => _random.nextInt(10)).join();
     return '64618011$suffix';
   }
 
-  /// Genera un número de operación oficial de Mercado Pago (11 dígitos)
   String _generateOperationId() {
-    final first = 13 + _random.nextInt(7); // 13..19
+    final first = 13 + _random.nextInt(7);
     final rest = List.generate(9, (_) => _random.nextInt(10)).join();
     return '$first$rest';
   }
@@ -108,43 +254,75 @@ class MercadoPagoService {
     return List.generate(6, (_) => chars[_random.nextInt(chars.length)]).join();
   }
 
-  /// Crea una preferencia de pago compatible con POST /checkout/preferences de Mercado Pago
+  /// Crea una preferencia real en POST https://api.mercadopago.com/checkout/preferences
   Future<MercadoPagoPreference> createPreference({
     required String title,
     required double amountUsd,
     required String payerEmail,
+    List<CartItemModel>? cartItems,
   }) async {
     final amountMxn = convertUsdToMxn(amountUsd);
     final extRef = 'FP-${DateTime.now().millisecondsSinceEpoch}';
+    final token = await getAccessToken();
 
-    if (_sandboxAccessToken.isNotEmpty) {
+    if (token.isNotEmpty) {
       try {
-        final client = HttpClient();
-        client.connectionTimeout = const Duration(seconds: 4);
+        final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
         final request = await client.postUrl(
           Uri.parse('https://api.mercadopago.com/checkout/preferences'),
         );
-        request.headers.set('Authorization', 'Bearer $_sandboxAccessToken');
+        request.headers.set('Authorization', 'Bearer $token');
         request.headers.set('Content-Type', 'application/json');
 
-        final payload = {
-          'items': [
+        final List<Map<String, dynamic>> itemsPayload;
+        if (cartItems != null && cartItems.isNotEmpty) {
+          // Desglosamos cada producto real para que aparezca en el Checkout Pro oficial de Mercado Pago
+          final rawSumMxn = cartItems.fold<double>(
+            0.0,
+            (s, it) => s + convertUsdToMxn(it.product.price) * it.quantity,
+          );
+          final ratio = rawSumMxn > 0 ? (amountMxn / rawSumMxn) : 1.0;
+          itemsPayload = cartItems.map((it) {
+            final unitMxn = double.parse((convertUsdToMxn(it.product.price) * ratio).toStringAsFixed(2));
+            return {
+              'id': it.product.id,
+              'title': it.product.name,
+              'description': it.product.category,
+              'quantity': it.quantity,
+              'currency_id': 'MXN',
+              'unit_price': unitMxn > 0 ? unitMxn : 1.0,
+            };
+          }).toList();
+        } else {
+          itemsPayload = [
             {
               'title': title,
               'quantity': 1,
               'currency_id': 'MXN',
-              'unit_price': amountMxn,
+              'unit_price': amountMxn > 0 ? amountMxn : 1.0,
             }
-          ],
+          ];
+        }
+
+        final payload = {
+          'items': itemsPayload,
           'payer': {'email': payerEmail},
           'external_reference': extRef,
           'statement_descriptor': 'FITPULSE CLUB',
+          'back_urls': {
+            'success': 'https://www.mercadopago.com.mx',
+            'failure': 'https://www.mercadopago.com.mx',
+            'pending': 'https://www.mercadopago.com.mx',
+          },
+          'auto_return': 'approved',
         };
 
         request.write(jsonEncode(payload));
-        final response = await request.close().timeout(const Duration(seconds: 4));
+        final response = await request.close().timeout(const Duration(seconds: 8));
+        final body = await response.transform(utf8.decoder).join();
+        client.close();
+
         if (response.statusCode == 200 || response.statusCode == 201) {
-          final body = await response.transform(utf8.decoder).join();
           final decoded = jsonDecode(body) as Map<String, dynamic>;
           return MercadoPagoPreference(
             preferenceId: decoded['id']?.toString() ?? 'MP-PREF-$extRef',
@@ -153,14 +331,18 @@ class MercadoPagoService {
             amountMxn: amountMxn,
             description: title,
             sandboxInitPoint: decoded['sandbox_init_point']?.toString(),
+            initPoint: decoded['init_point']?.toString(),
+            isLiveSandboxApi: true,
           );
+        } else {
+          debugPrint('[MercadoPagoService] Error HTTP ${response.statusCode}: $body');
         }
       } catch (e) {
-        debugPrint('[MercadoPagoService] Usando motor Sandbox local: $e');
+        debugPrint('[MercadoPagoService] Error creando preferencia real: $e');
       }
     }
 
-    // Motor Sandbox local con formato real de Preferencia Mercado Pago
+    // Fallback Sandbox local si no se ha configurado un Access Token
     final randomHex = List.generate(8, (_) => _random.nextInt(16).toRadixString(16)).join();
     return MercadoPagoPreference(
       preferenceId: '184920341-$randomHex-fitpulse',
@@ -169,10 +351,69 @@ class MercadoPagoService {
       amountMxn: amountMxn,
       description: title,
       sandboxInitPoint: 'https://sandbox.mercadopago.com.mx/checkout/v1/redirect?pref_id=184920341-$randomHex',
+      isLiveSandboxApi: false,
     );
   }
 
-  /// Procesa el pago simulando el flujo de tokenización y autorización de Mercado Pago
+  /// Consulta pagos reales en el Sandbox de Mercado Pago Developers por referencia externa
+  Future<MercadoPagoApiTransaction?> findPaymentByExternalReference(String externalReference) async {
+    final token = await getAccessToken();
+    if (token.isEmpty) return null;
+
+    try {
+      final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
+      final uri = Uri.parse(
+        'https://api.mercadopago.com/v1/payments/search?external_reference=${Uri.encodeComponent(externalReference)}&sort=date_created&criteria=desc',
+      );
+      final req = await client.getUrl(uri);
+      req.headers.set('Authorization', 'Bearer $token');
+      final res = await req.close().timeout(const Duration(seconds: 8));
+      final body = await res.transform(utf8.decoder).join();
+      client.close();
+
+      if (res.statusCode == 200) {
+        final decoded = jsonDecode(body) as Map<String, dynamic>;
+        final results = decoded['results'] as List<dynamic>? ?? [];
+        if (results.isNotEmpty) {
+          return MercadoPagoApiTransaction.fromApiJson(results.first as Map<String, dynamic>);
+        }
+      }
+    } catch (e) {
+      debugPrint('[MercadoPagoService] Error consultando pago por referencia: $e');
+    }
+    return null;
+  }
+
+  /// Lista las transacciones recientes directamente desde Mercado Pago Developers API (/v1/payments/search)
+  Future<List<MercadoPagoApiTransaction>> fetchRecentSandboxPayments({int limit = 25}) async {
+    final token = await getAccessToken();
+    if (token.isEmpty) return [];
+
+    try {
+      final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
+      final uri = Uri.parse(
+        'https://api.mercadopago.com/v1/payments/search?sort=date_created&criteria=desc&limit=$limit',
+      );
+      final req = await client.getUrl(uri);
+      req.headers.set('Authorization', 'Bearer $token');
+      final res = await req.close().timeout(const Duration(seconds: 8));
+      final body = await res.transform(utf8.decoder).join();
+      client.close();
+
+      if (res.statusCode == 200) {
+        final decoded = jsonDecode(body) as Map<String, dynamic>;
+        final results = decoded['results'] as List<dynamic>? ?? [];
+        return results
+            .map((e) => MercadoPagoApiTransaction.fromApiJson(e as Map<String, dynamic>))
+            .toList();
+      }
+    } catch (e) {
+      debugPrint('[MercadoPagoService] Error listando pagos Sandbox: $e');
+    }
+    return [];
+  }
+
+  /// Procesa el pago in-app con simulación completa de etapas de Mercado Pago
   Future<MercadoPagoPaymentResult> processPayment({
     required MercadoPagoPreference preference,
     required MercadoPagoMethod method,
@@ -183,11 +424,9 @@ class MercadoPagoService {
     String? referenceCode,
     void Function(int stepIndex, String message)? onProgress,
   }) async {
-    // Etapa 1: Creación y validación de preferencia
     onProgress?.call(0, 'Conectando con Mercado Pago Checkout Pro...');
-    await Future.delayed(const Duration(milliseconds: 650));
+    await Future.delayed(const Duration(milliseconds: 600));
 
-    // Etapa 2: Tokenización segura del medio de pago
     final tokenMsg = method == MercadoPagoMethod.card
         ? 'Tokenizando tarjeta $cardBrand •••• $cardLast4 (TLS 1.3)...'
         : method == MercadoPagoMethod.accountMoney
@@ -196,13 +435,11 @@ class MercadoPagoService {
                 ? 'Generando referencia oficial OXXO Pay...'
                 : 'Validando transferencia interbancaria SPEI (STP)...';
     onProgress?.call(1, tokenMsg);
-    await Future.delayed(const Duration(milliseconds: 750));
-
-    // Etapa 3: Autorización con el banco emisor / antifraude
-    onProgress?.call(2, 'Validando seguridad antifraude con el emisor...');
     await Future.delayed(const Duration(milliseconds: 700));
 
-    // Regla oficial de pruebas de Mercado Pago: titular "OTHE" simula rechazo bancario
+    onProgress?.call(2, 'Validando seguridad antifraude con el emisor...');
+    await Future.delayed(const Duration(milliseconds: 650));
+
     final upperHolder = cardHolderName.trim().toUpperCase();
     if (method == MercadoPagoMethod.card && upperHolder == 'OTHE') {
       return MercadoPagoPaymentResult(
@@ -218,14 +455,13 @@ class MercadoPagoService {
         installments: installments,
         amountUsd: preference.amountUsd,
         amountMxn: preference.amountMxn,
-        errorMessage: 'El banco emisor rechazó el pago (Código: cc_rejected_other_reason). Intenta con otra tarjeta.',
+        errorMessage: 'El banco emisor rechazó el pago (cc_rejected_other_reason). Intenta con otra tarjeta.',
         processedAt: DateTime.now(),
       );
     }
 
-    // Etapa 4: Acreditación final
     onProgress?.call(3, '¡Listo! Pago acreditado por Mercado Pago');
-    await Future.delayed(const Duration(milliseconds: 500));
+    await Future.delayed(const Duration(milliseconds: 450));
 
     final opId = _generateOperationId();
     final authCode = _generateAuthCode();
@@ -270,6 +506,7 @@ class MercadoPagoService {
       amountUsd: preference.amountUsd,
       amountMxn: preference.amountMxn,
       referenceCode: referenceCode,
+      isSandboxReal: preference.isLiveSandboxApi,
       processedAt: DateTime.now(),
     );
   }

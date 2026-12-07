@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../core/services/mercado_pago_service.dart';
 import '../core/utils/credit_card_validator.dart';
+import '../models/cart_item_model.dart';
 
 class MercadoPagoProvider extends ChangeNotifier {
   final MercadoPagoService _service = MercadoPagoService();
@@ -18,7 +20,6 @@ class MercadoPagoProvider extends ChangeNotifier {
   int _selectedInstallments = 1;
   int get selectedInstallments => _selectedInstallments;
 
-  /// Saldo simulado disponible en cuenta Mercado Pago (MXN)
   final double walletBalanceMxn = 8500.00;
 
   late String _oxxoReference;
@@ -42,6 +43,16 @@ class MercadoPagoProvider extends ChangeNotifier {
   MercadoPagoPaymentResult? _lastResult;
   MercadoPagoPaymentResult? get lastResult => _lastResult;
 
+  // Estado de Mercado Pago Developers Sandbox Real (Checkout Pro Web Oficial)
+  bool _hasLiveSandboxToken = false;
+  bool get hasLiveSandboxToken => _hasLiveSandboxToken;
+
+  MercadoPagoPreference? _pendingWebPreference;
+  MercadoPagoPreference? get pendingWebPreference => _pendingWebPreference;
+
+  bool _awaitingWebReturn = false;
+  bool get awaitingWebReturn => _awaitingWebReturn;
+
   MercadoPagoProvider({String? initialEmail, String? initialHolder}) {
     _oxxoReference = _service.generateOxxoReference();
     _speiClabe = _service.generateSpeiClabe();
@@ -57,6 +68,13 @@ class MercadoPagoProvider extends ChangeNotifier {
     cardHolderController.addListener(_onFormFieldChanged);
     expiryController.addListener(_onFormFieldChanged);
     cvvController.addListener(_onFormFieldChanged);
+
+    refreshSandboxTokenStatus();
+  }
+
+  Future<void> refreshSandboxTokenStatus() async {
+    _hasLiveSandboxToken = await _service.hasLiveSandboxToken();
+    notifyListeners();
   }
 
   void _onFormFieldChanged() {
@@ -121,7 +139,6 @@ class MercadoPagoProvider extends ChangeNotifier {
     }
   }
 
-  /// Autocompleta una tarjeta oficial de pruebas Sandbox de Mercado Pago (válida por Luhn)
   void fillSandboxTestCard({required bool mastercard}) {
     if (mastercard) {
       cardNumberController.text = '5200 8282 8282 8210';
@@ -144,9 +161,128 @@ class MercadoPagoProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Crea una preferencia real en Mercado Pago Developers y abre el Checkout Pro oficial (sandbox_init_point)
+  Future<bool> launchRealMercadoPagoCheckoutPro({
+    required String description,
+    required double amountUsd,
+    List<CartItemModel>? cartItems,
+  }) async {
+    _isProcessing = true;
+    _processingStep = 0;
+    _processingMessage = 'Creando preferencia real en api.mercadopago.com...';
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final email = payerEmailController.text.trim().isNotEmpty
+          ? payerEmailController.text.trim()
+          : 'test_user_fitpulse@testuser.com';
+
+      final pref = await _service.createPreference(
+        title: description,
+        amountUsd: amountUsd,
+        payerEmail: email,
+        cartItems: cartItems,
+      );
+
+      if (!pref.isLiveSandboxApi || pref.sandboxInitPoint == null) {
+        _isProcessing = false;
+        _errorMessage =
+            'Para abrir el Checkout Pro web oficial de Mercado Libre Sandbox, configura primero tu Access Token de pruebas (TEST-...) en el botón de llave superior.';
+        notifyListeners();
+        return false;
+      }
+
+      _pendingWebPreference = pref;
+      _awaitingWebReturn = true;
+      _isProcessing = false;
+      notifyListeners();
+
+      final uri = Uri.parse(pref.sandboxInitPoint!);
+      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!launched) {
+        _errorMessage = 'No se pudo abrir el navegador hacia Mercado Pago Sandbox.';
+        _awaitingWebReturn = false;
+        notifyListeners();
+        return false;
+      }
+      return true;
+    } catch (e) {
+      _isProcessing = false;
+      _errorMessage = 'Error abriendo Checkout Pro de Mercado Pago: $e';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Consulta directamente la API de Mercado Pago (/v1/payments/search) tras regresar del navegador Sandbox
+  Future<MercadoPagoPaymentResult?> verifyRealSandboxPayment() async {
+    final pref = _pendingWebPreference;
+    if (pref == null) return null;
+
+    _isProcessing = true;
+    _processingStep = 2;
+    _processingMessage = 'Consultando estado de operación en Mercado Pago Developers...';
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final tx = await _service.findPaymentByExternalReference(pref.externalReference);
+      if (tx == null) {
+        _isProcessing = false;
+        _errorMessage =
+            'Aún no se detecta el pago en Mercado Pago Sandbox para la referencia ${pref.externalReference}. Completa el pago en la pestaña de Mercado Pago y presiona "Verificar Pago" nuevamente.';
+        notifyListeners();
+        return null;
+      }
+
+      final isApproved = tx.status == 'approved' || tx.status == 'in_process' || tx.status == 'pending';
+      final result = MercadoPagoPaymentResult(
+        approved: isApproved,
+        operationId: tx.id,
+        preferenceId: pref.preferenceId,
+        authorizationCode: 'MP-${tx.status.toUpperCase()}',
+        status: tx.status,
+        statusDetail: tx.statusDetail,
+        paymentMethodLabel: 'Mercado Pago Sandbox • ${tx.paymentMethodId} •••• ${tx.last4} (${tx.installments}x)',
+        cardBrand: tx.paymentMethodId,
+        cardLast4: tx.last4,
+        installments: tx.installments,
+        amountUsd: pref.amountUsd,
+        amountMxn: tx.amount > 0 ? tx.amount : pref.amountMxn,
+        isSandboxReal: true,
+        errorMessage: isApproved ? null : 'Pago con estado "${tx.status}" (${tx.statusDetail}).',
+        processedAt: tx.dateCreated,
+      );
+
+      _lastResult = result;
+      _isProcessing = false;
+      if (isApproved) {
+        _awaitingWebReturn = false;
+        _pendingWebPreference = null;
+      } else {
+        _errorMessage = result.errorMessage;
+      }
+      notifyListeners();
+      return isApproved ? result : null;
+    } catch (e) {
+      _isProcessing = false;
+      _errorMessage = 'Error verificando pago en Mercado Pago API: $e';
+      notifyListeners();
+      return null;
+    }
+  }
+
+  void cancelPendingWebCheckout() {
+    _awaitingWebReturn = false;
+    _pendingWebPreference = null;
+    notifyListeners();
+  }
+
   Future<MercadoPagoPaymentResult?> executeCheckout({
     required String description,
     required double amountUsd,
+    List<CartItemModel>? cartItems,
   }) async {
     _isProcessing = true;
     _processingStep = 0;
@@ -163,6 +299,7 @@ class MercadoPagoProvider extends ChangeNotifier {
         title: description,
         amountUsd: amountUsd,
         payerEmail: email,
+        cartItems: cartItems,
       );
 
       final cleanDigits = cardNumberController.text.replaceAll(' ', '');

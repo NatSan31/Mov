@@ -55,4 +55,12 @@
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="fitpulse_high_importance_channel" />
     </application>
+
+    <!-- Permite abrir el navegador externo hacia Mercado Pago Checkout Pro en Android 11+ -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>
 </manifest>

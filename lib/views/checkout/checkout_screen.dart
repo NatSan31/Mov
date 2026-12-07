@@ -10,7 +10,9 @@ import '../../providers/cart_provider.dart';
 import '../../providers/mercado_pago_provider.dart';
 import '../../providers/notification_provider.dart';
 import '../../providers/subscription_provider.dart';
+import '../../models/order_model.dart';
 import '../../widgets/custom_text_field.dart';
+import '../../widgets/mercado_pago_sandbox_dialog.dart';
 import 'order_success_screen.dart';
 
 class CheckoutScreen extends StatelessWidget {
@@ -98,6 +100,21 @@ class _MercadoPagoCheckoutView extends StatelessWidget {
             ),
           ],
         ),
+        actions: [
+          IconButton(
+            icon: Icon(
+              mp.hasLiveSandboxToken ? Icons.verified_outlined : Icons.vpn_key_outlined,
+              color: mp.hasLiveSandboxToken ? const Color(0xFF69F0AE) : Colors.white,
+            ),
+            tooltip: 'Configurar Mercado Pago Developers (Sandbox)',
+            onPressed: () async {
+              final ok = await showMercadoPagoSandboxDialog(context);
+              if (ok == true) {
+                await mp.refreshSandboxTokenStatus();
+              }
+            },
+          ),
+        ],
       ),
       body: Stack(
         children: [
@@ -134,7 +151,9 @@ class _MercadoPagoCheckoutView extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _buildMercadoPagoSummaryCard(context, conceptTitle, totalUsd, totalMxn),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
+          _buildRealSandboxCard(context, mp, auth, cart, subscription, conceptTitle, totalUsd, totalMxn),
+          const SizedBox(height: 14),
           _buildMethodSelector(context, mp),
           const SizedBox(height: 18),
           if (mp.errorMessage != null) _buildErrorBanner(mp.errorMessage!),
@@ -172,7 +191,9 @@ class _MercadoPagoCheckoutView extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _buildMercadoPagoSummaryCard(context, conceptTitle, totalUsd, totalMxn),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
+                _buildRealSandboxCard(context, mp, auth, cart, subscription, conceptTitle, totalUsd, totalMxn),
+                const SizedBox(height: 12),
                 _buildMethodSelector(context, mp),
                 const SizedBox(height: 14),
                 _buildProtectionFooter(),
@@ -913,6 +934,243 @@ class _MercadoPagoCheckoutView extends StatelessWidget {
     );
   }
 
+  Widget _buildRealSandboxCard(
+    BuildContext context,
+    MercadoPagoProvider mp,
+    AuthProvider auth,
+    CartProvider cart,
+    SubscriptionProvider subscription,
+    String conceptTitle,
+    double totalUsd,
+    double totalMxn,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardTheme.color ?? AppColors.darkCard,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: (mp.hasLiveSandboxToken ? CheckoutScreen.mpGreen : CheckoutScreen.mpBlue).withOpacity(0.45),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(
+                mp.hasLiveSandboxToken ? Icons.cloud_done_outlined : Icons.public,
+                color: mp.hasLiveSandboxToken ? CheckoutScreen.mpGreen : CheckoutScreen.mpBlue,
+                size: 18,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  mp.hasLiveSandboxToken
+                      ? 'Mercado Pago Developers Sandbox (API Activa)'
+                      : 'Checkout Pro Web Oficial (Mercado Libre Sandbox)',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                ),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  minimumSize: Size.zero,
+                ),
+                onPressed: () async {
+                  final ok = await showMercadoPagoSandboxDialog(context);
+                  if (ok == true) {
+                    await mp.refreshSandboxTokenStatus();
+                  }
+                },
+                child: Text(
+                  mp.hasLiveSandboxToken ? 'Token ✓' : 'Configurar',
+                  style: TextStyle(
+                    color: mp.hasLiveSandboxToken ? CheckoutScreen.mpGreen : CheckoutScreen.mpBlue,
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (mp.awaitingWebReturn) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: CheckoutScreen.mpGreen.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: CheckoutScreen.mpGreen.withOpacity(0.4)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'Checkout Pro abierto en tu navegador. Al completar el pago en Mercado Pago Sandbox, presiona verificar:',
+                    style: TextStyle(fontSize: 11),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: CheckoutScreen.mpGreen,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size(0, 38),
+                          ),
+                          icon: const Icon(Icons.verified, size: 16),
+                          label: const Text('VERIFICAR PAGO API', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                          onPressed: () async {
+                            final mpResult = await mp.verifyRealSandboxPayment();
+                            if (mpResult != null && mpResult.approved && context.mounted) {
+                              await _finalizeAndNavigate(
+                                context,
+                                mpResult: mpResult,
+                                auth: auth,
+                                cart: cart,
+                                subscription: subscription,
+                                totalUsd: totalUsd,
+                                totalMxn: totalMxn,
+                              );
+                            }
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton(
+                        icon: const Icon(Icons.close, size: 18, color: Colors.grey),
+                        tooltip: 'Cancelar espera',
+                        onPressed: mp.cancelPendingWebCheckout,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ] else ...[
+            const SizedBox(height: 6),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: CheckoutScreen.mpBlue,
+                side: BorderSide(color: CheckoutScreen.mpBlue.withOpacity(0.6)),
+                minimumSize: const Size(double.infinity, 38),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              icon: const Icon(Icons.open_in_new, size: 16),
+              label: Text(
+                mp.hasLiveSandboxToken
+                    ? 'PAGAR EN CHECKOUT PRO WEB (SANDBOX REAL)'
+                    : 'CONECTAR MERCADO PAGO DEVELOPERS SANDBOX',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
+              ),
+              onPressed: mp.isProcessing
+                  ? null
+                  : () async {
+                      if (!mp.hasLiveSandboxToken) {
+                        final ok = await showMercadoPagoSandboxDialog(context);
+                        if (ok == true) {
+                          await mp.refreshSandboxTokenStatus();
+                        }
+                        return;
+                      }
+                      await mp.launchRealMercadoPagoCheckoutPro(
+                        description: conceptTitle,
+                        amountUsd: totalUsd,
+                        cartItems: isSubscription ? null : cart.items,
+                      );
+                    },
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _finalizeAndNavigate(
+    BuildContext context, {
+    required MercadoPagoPaymentResult mpResult,
+    required AuthProvider auth,
+    required CartProvider cart,
+    required SubscriptionProvider subscription,
+    required double totalUsd,
+    required double totalMxn,
+  }) async {
+    OrderModel? savedOrder;
+
+    if (isSubscription) {
+      savedOrder = await subscription.subscribe(
+        authProvider: auth,
+        cardLast4: mpResult.cardLast4,
+        cardBrand: mpResult.cardBrand,
+        mercadoPagoOperationId: mpResult.operationId,
+        mercadoPagoPreferenceId: mpResult.preferenceId,
+        authorizationCode: mpResult.authorizationCode,
+        paymentMethodLabel: mpResult.paymentMethodLabel,
+        installments: mpResult.installments,
+        amountMxn: mpResult.amountMxn,
+        referenceCode: mpResult.referenceCode,
+        isSandboxReal: mpResult.isSandboxReal,
+      );
+      if (savedOrder != null && context.mounted) {
+        context.read<NotificationProvider>().triggerMockNotification(
+              '⭐ ¡Pago Mercado Pago Acreditado!',
+              'Operación #${mpResult.operationId} aprobada. Tu plan ${subscription.selectedPlan.name} está activo.',
+            );
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (_) => OrderSuccessScreen(
+              orderId: savedOrder!.id,
+              amount: totalUsd,
+              isSubscription: true,
+              subscriptionPlanName: subscription.selectedPlan.name,
+              mpOperationId: mpResult.operationId,
+              mpPaymentMethod: mpResult.paymentMethodLabel,
+              mpAuthCode: mpResult.authorizationCode,
+              mpReference: mpResult.referenceCode,
+              order: savedOrder,
+            ),
+          ),
+        );
+      }
+    } else {
+      savedOrder = await cart.processOrder(
+        userId: auth.currentUser?.uid ?? 'guest_user',
+        cardLast4: mpResult.cardLast4,
+        cardBrand: mpResult.cardBrand,
+        mercadoPagoOperationId: mpResult.operationId,
+        mercadoPagoPreferenceId: mpResult.preferenceId,
+        authorizationCode: mpResult.authorizationCode,
+        paymentMethodLabel: mpResult.paymentMethodLabel,
+        installments: mpResult.installments,
+        amountMxn: mpResult.amountMxn,
+        referenceCode: mpResult.referenceCode,
+        isSandboxReal: mpResult.isSandboxReal,
+      );
+      if (savedOrder != null && context.mounted) {
+        context.read<NotificationProvider>().triggerMockNotification(
+              '🎉 ¡Pago Acreditado en Mercado Pago!',
+              'Operación #${mpResult.operationId} por \$${totalMxn.toStringAsFixed(2)} MXN aprobada.',
+            );
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (_) => OrderSuccessScreen(
+              orderId: savedOrder!.id,
+              amount: savedOrder.total,
+              isSubscription: false,
+              mpOperationId: mpResult.operationId,
+              mpPaymentMethod: mpResult.paymentMethodLabel,
+              mpAuthCode: mpResult.authorizationCode,
+              mpReference: mpResult.referenceCode,
+              order: savedOrder,
+            ),
+          ),
+        );
+      }
+    }
+  }
+
   Widget _buildPayButton(
     BuildContext context,
     MercadoPagoProvider mp,
@@ -963,7 +1221,6 @@ class _MercadoPagoCheckoutView extends StatelessWidget {
                 if (!(formKey.currentState?.validate() ?? false)) return;
               }
 
-              // Confirmación biométrica nativa previa al cobro de Mercado Pago
               final authenticated = await BiometricService().authenticate(
                 localizedReason:
                     'Autoriza tu pago de \$${totalMxn.toStringAsFixed(2)} MXN con Mercado Pago en FitPulse',
@@ -983,69 +1240,25 @@ class _MercadoPagoCheckoutView extends StatelessWidget {
 
               if (!context.mounted) return;
 
-              // Ejecutar el flujo completo de Mercado Pago (Preferencia -> Tokenización -> Acreditación)
               final mpResult = await mp.executeCheckout(
                 description: conceptTitle,
                 amountUsd: totalUsd,
+                cartItems: isSubscription ? null : cart.items,
               );
 
               if (mpResult == null || !mpResult.approved || !context.mounted) {
                 return;
               }
 
-              if (isSubscription) {
-                final success = await subscription.subscribe(
-                  authProvider: auth,
-                  cardLast4: mpResult.cardLast4,
-                  cardBrand: mpResult.cardBrand,
-                );
-                if (success && context.mounted) {
-                  context.read<NotificationProvider>().triggerMockNotification(
-                        '⭐ ¡Pago Mercado Pago Acreditado!',
-                        'Operación #${mpResult.operationId} aprobada. Tu plan ${subscription.selectedPlan.name} está activo.',
-                      );
-                  Navigator.of(context).pushReplacement(
-                    MaterialPageRoute(
-                      builder: (_) => OrderSuccessScreen(
-                        orderId: 'MP-${mpResult.operationId}',
-                        amount: totalUsd,
-                        isSubscription: true,
-                        subscriptionPlanName: subscription.selectedPlan.name,
-                        mpOperationId: mpResult.operationId,
-                        mpPaymentMethod: mpResult.paymentMethodLabel,
-                        mpAuthCode: mpResult.authorizationCode,
-                        mpReference: mpResult.referenceCode,
-                      ),
-                    ),
-                  );
-                }
-              } else {
-                final order = await cart.processOrder(
-                  userId: auth.currentUser?.uid ?? 'guest_user',
-                  cardLast4: mpResult.cardLast4,
-                  cardBrand: mpResult.cardBrand,
-                  mercadoPagoOperationId: mpResult.operationId,
-                );
-                if (order != null && context.mounted) {
-                  context.read<NotificationProvider>().triggerMockNotification(
-                        '🎉 ¡Pago Acreditado en Mercado Pago!',
-                        'Operación #${mpResult.operationId} por \$${totalMxn.toStringAsFixed(2)} MXN aprobada.',
-                      );
-                  Navigator.of(context).pushReplacement(
-                    MaterialPageRoute(
-                      builder: (_) => OrderSuccessScreen(
-                        orderId: order.id,
-                        amount: order.total,
-                        isSubscription: false,
-                        mpOperationId: mpResult.operationId,
-                        mpPaymentMethod: mpResult.paymentMethodLabel,
-                        mpAuthCode: mpResult.authorizationCode,
-                        mpReference: mpResult.referenceCode,
-                      ),
-                    ),
-                  );
-                }
-              }
+              await _finalizeAndNavigate(
+                context,
+                mpResult: mpResult,
+                auth: auth,
+                cart: cart,
+                subscription: subscription,
+                totalUsd: totalUsd,
+                totalMxn: totalMxn,
+              );
             },
     );
   }
