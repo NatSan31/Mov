@@ -44,10 +44,7 @@ class SubscriptionProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      // Simulación de transacción de suscripción recurrente con Stripe/RevenueCat
-      await Future.delayed(const Duration(seconds: 2));
-
-      // Actualizar tier del usuario en Firestore y en la sesión activa
+      // Actualizar tier del usuario en Firestore y en la sesión activa tras acreditación de Mercado Pago
       authProvider.updateSubscriptionTier(_selectedPlan.id);
 
       _isProcessingSubscription = false;

@@ -98,6 +98,8 @@ class CartProvider extends ChangeNotifier {
     required String userId,
     required String cardLast4,
     required String cardBrand,
+    String? mercadoPagoOperationId,
+    String status = 'Aprobado vía Mercado Pago',
   }) async {
     if (_items.isEmpty) return null;
 
@@ -105,18 +107,15 @@ class CartProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      // Simulación de latencia de pasarela bancaria / Stripe
-      await Future.delayed(const Duration(seconds: 2));
-
       final order = OrderModel(
-        id: const Uuid().v4(),
+        id: mercadoPagoOperationId != null ? 'MP-$mercadoPagoOperationId' : const Uuid().v4(),
         userId: userId,
         items: List.from(_items),
         subtotal: subtotal,
         discount: discountAmount,
         total: total,
         createdAt: DateTime.now(),
-        status: 'Aprobado y Pagado',
+        status: status,
         paymentLast4: cardLast4,
         paymentCardBrand: cardBrand,
       );
