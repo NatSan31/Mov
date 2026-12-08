@@ -44,7 +44,7 @@ dependencies:
 
   # Iconos y Multimedia
   cupertino_icons: ^1.0.8
-  image_picker: ^1.2.4
+  image_picker: ^1.1.2
 
   # Generación de Comprobantes PDF y Mercado Pago Checkout Pro
   pdf: ^3.11.1
