@@ -51,6 +51,10 @@ dependencies:
   printing: ^5.13.4
   url_launcher: ^6.3.1
 
+dependency_overrides:
+  archive: ^3.6.1
+  image: ^4.2.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -58,7 +62,3 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-
-  assets:
-    - assets/images/
-    - assets/icons/
